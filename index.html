@@ -50,8 +50,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
   -webkit-mask:radial-gradient(closest-side,transparent 25%,#000 45%,transparent 100%);mask:radial-gradient(closest-side,transparent 25%,#000 45%,transparent 100%);animation:spin 40s linear infinite reverse}
 @keyframes spin{to{rotate:360deg}}
 #pack{position:absolute;inset:0;display:grid;place-items:center;animation:floatPack 3.6s ease-in-out infinite}
-#packArt{width:100%;height:100%;display:grid;place-items:center;filter:drop-shadow(0 22px 22px rgba(10,5,40,.55)) drop-shadow(0 0 18px rgba(255,225,140,.8))}
-#packArt img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#packArt{position:relative;width:100%;height:100%;display:grid;place-items:center;filter:drop-shadow(0 22px 22px rgba(10,5,40,.55)) drop-shadow(0 0 18px rgba(255,225,140,.8))}
+#packArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .cssPack{width:84%;height:96%;position:relative;overflow:hidden;border-radius:10px;
   background:linear-gradient(145deg,#1b2370,#6a3fd1 38%,#e8b84b 70%,#23123f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
   clip-path:polygon(0 3%,5% 0,10% 3%,15% 0,20% 3%,25% 0,30% 3%,35% 0,40% 3%,45% 0,50% 3%,55% 0,60% 3%,65% 0,70% 3%,75% 0,80% 3%,85% 0,90% 3%,95% 0,100% 3%,100% 97%,95% 100%,90% 97%,85% 100%,80% 97%,75% 100%,70% 97%,65% 100%,60% 97%,55% 100%,50% 97%,45% 100%,40% 97%,35% 100%,30% 97%,25% 100%,20% 97%,15% 100%,10% 97%,5% 100%,0 97%)}
@@ -330,7 +330,7 @@ const gachaPool = [
 
 const ASSETS = {
   bg:   ['D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png','D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.PNG'],
-  pack: ['被写体.png','被写体.PNG','HEIF画像.jpeg'],
+  pack: ['HEIF画像.jpeg','HEIF画像.JPEG','HEIF画像.jpg','HEIF画像.JPG','被写体.png','被写体.PNG'],
   card2:['IMG_4887.jpeg','IMG_4887.jpg','IMG_4887.JPG','IMG_4887.JPEG']
 };
 const AURA = {
@@ -891,7 +891,46 @@ function firstImage(list){
 }
 $('#halo').innerHTML=circleSVG('#ffe9a0');
 $('#packArt').innerHTML='<div class="cssPack"><span class="gem">💎</span><strong>LITERA</strong><small>名言収録パック</small></div>';
-firstImage(ASSETS.pack).then(u=>{ if(u){ const i=new Image(); i.src=u; i.alt='パック'; $('#packArt').replaceChildren(i); } });
+/* JPEGは透過できないため、四隅が同じ色なら外周からつながる背景だけを透明にする。
+   切り抜きをやめたい場合は false にする */
+const AUTO_CUTOUT = true;
+function cutout(img){
+  const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.max(1,Math.round(img.naturalWidth*k)), h=Math.max(1,Math.round(img.naturalHeight*k));
+  const cv=el('canvas'); cv.width=w; cv.height=h;
+  const g=cv.getContext('2d'); g.drawImage(img,0,0,w,h);
+  const data=g.getImageData(0,0,w,h), d=data.data;
+  const corners=[0,w-1,(h-1)*w,h*w-1].map(p=>p*4);
+  if(corners.some(i=>d[i+3]<250)) return null;                       // 透過済みはそのまま使う
+  const bg=[0,1,2].map(n=>corners.reduce((s,i)=>s+d[i+n],0)/4);
+  const dist=i=>Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]));
+  if(corners.some(i=>dist(i)>24)) return null;                       // 背景が単色でない
+  const seen=new Uint8Array(w*h), stack=[];
+  const visit=p=>{ if(!seen[p] && dist(p*4)<=30){ seen[p]=1; stack.push(p); } };
+  for(let x=0;x<w;x++){ visit(x); visit((h-1)*w+x); }
+  for(let y=0;y<h;y++){ visit(y*w); visit(y*w+w-1); }
+  let removed=0, x0=w, y0=h, x1=0, y1=0;
+  while(stack.length){
+    const p=stack.pop(), x=p%w; d[p*4+3]=0; removed++;
+    if(x>0) visit(p-1); if(x<w-1) visit(p+1); if(p>=w) visit(p-w); if(p<w*(h-1)) visit(p+w);
+  }
+  if(removed>w*h*.85) return null;                                   // 消えすぎる場合は中止
+  for(let p=0;p<w*h;p++) if(!seen[p]){ const x=p%w, y=(p-x)/w; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  g.putImageData(data,0,0);
+  const out=el('canvas'); out.width=x1-x0+1; out.height=y1-y0+1;      // 余白を詰める
+  out.getContext('2d').drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
+  return out.toDataURL('image/png');
+}
+firstImage(ASSETS.pack).then(u=>{
+  if(!u) return;
+  const src=new Image();
+  src.onload=()=>{
+    let url=u;
+    if(AUTO_CUTOUT){ try{ url=cutout(src)||u; }catch(e){} }
+    const i=new Image(); i.src=url; i.alt='パック'; $('#packArt').replaceChildren(i);
+  };
+  src.src=u;
+});
 firstImage(ASSETS.bg).then(u=>{ if(u) $('#bg').style.backgroundImage=`url("${u}")`; });
 firstImage(ASSETS.card2).then(u=>card2Url=u);
 
