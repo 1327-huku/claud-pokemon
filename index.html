@@ -298,7 +298,7 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
   <section id="dialog" class="layer" hidden><div><p id="dlgMsg"></p><div class="row"><button class="glass" id="dlgNo">やめる</button><button class="glass" id="dlgYes" style="background:#a11d3a">実行する</button></div></div></section>
 </div>
 <canvas id="fx"></canvas>
-<audio id="bgm-player" src="bgm.mp3" loop preload="auto"></audio>
+<audio id="bgm-player" loop preload="auto"></audio>
 
 <script>
 'use strict';
@@ -472,7 +472,14 @@ const Snd = {
 /* ---------- BGM（bgm.mp3 が無くても無音で動く） ---------- */
 const bgm = $('#bgm-player');
 let bgmBroken=false, bgmHold=false, bgmTimer=0;
-bgm.addEventListener('error',()=>bgmBroken=true);
+/* 上から順に探す。2番目はMacからアップした時の濁点の分かれたファイル名対策 */
+const BGM_FILES = [...new Set(['うどんスープ 2.mp3', 'うどんスープ 2.mp3'.normalize('NFD'), 'bgm.mp3'])];
+let bgmIndex=0;
+bgm.addEventListener('error',()=>{
+  if(++bgmIndex<BGM_FILES.length){ bgm.src=encodeURI(BGM_FILES[bgmIndex]); bgmPlay(); }
+  else bgmBroken=true;
+});
+bgm.src=encodeURI(BGM_FILES[0]);
 bgm.volume=.4;
 function bgmPlay(){
   if(bgmBroken||bgmHold||state.muted||document.hidden) return;
