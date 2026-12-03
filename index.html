@@ -32,12 +32,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,35,.55),transparent 24%,transparent 62%,rgba(5,8,35,.82))}
 
 /* ---------- 上部バー ---------- */
-#top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;display:flex;justify-content:space-between;align-items:center;z-index:3}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;z-index:3}
 .glass{background:rgba(12,16,52,.55);border:1px solid rgba(255,255,255,.35);border-radius:99px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25)}
-#dexBtn{padding:9px 15px;font-size:14px}
+#dexBtn{padding:9px 14px;font-size:14px}
 #dexBtn b{color:#ffe38a;margin-left:5px}
-#countLbl{font-size:12px;margin-left:8px;text-shadow:0 1px 4px #000}
-#soundBtn{width:42px;height:42px;font-size:18px}
+#countLbl{font-size:12px;margin-left:7px;text-shadow:0 1px 4px #000}
+.top-r{display:flex;align-items:center;gap:6px;flex:none}
+#top #bgmSel{width:auto;max-width:124px;height:42px;padding:0 24px 0 11px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;
+  background:rgba(12,16,52,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ffe38a' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border:1px solid rgba(255,255,255,.35);appearance:none;-webkit-appearance:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer}
+#top #bgmSel option{background:#151a4a;color:#fff}
+#soundBtn{width:42px;height:42px;font-size:18px;flex:none}
 #title{position:absolute;top:calc(env(safe-area-inset-top) + 68px);width:100%;text-align:center;pointer-events:none}
 #title h1{font-family:Cinzel,serif;font-size:34px;letter-spacing:.08em;background:linear-gradient(180deg,#fff 30%,#ffe08a 60%,#c8902a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(20,10,60,.9))}
 #title p{font-size:11px;letter-spacing:.35em;text-shadow:0 1px 6px #000}
@@ -236,7 +241,15 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
 
   <div id="top">
     <div><button id="dexBtn" class="glass">📖 図鑑<b id="dexNum">0/19</b></button><span id="countLbl"></span></div>
-    <button id="soundBtn" class="glass" aria-label="サウンド切替">🔊</button>
+    <div class="top-r">
+      <select id="bgmSel" class="glass" aria-label="BGM選択">
+        <option value="0">🎵 うどんジャズ</option>
+        <option value="1">🎵 うどん歌詞あり</option>
+        <option value="2">🎵 BGM3</option>
+        <option value="3">🎵 BGM4</option>
+      </select>
+      <button id="soundBtn" class="glass" aria-label="サウンド切替">🔊</button>
+    </div>
   </div>
   <div id="bottom">
     <button id="makerBtn" class="glass sub-btn" hidden>＋ カード作成</button>
@@ -329,6 +342,13 @@ const gachaPool = [
   { id:19, rarity:'N.K', weight:5, style:'dasa',    text:'鐘のなる前には|席ついて' }
 ];
 
+const BGM_LIST = [
+  'うどんスープジャズ.mp3',
+  'うどんスープ歌詞あり.mp3',
+  'BGM3.mp3',
+  'BGM4.mp3'
+];
+
 const ASSETS = {
   bg:   ['D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png','D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.PNG'],
   pack: ['HEIF画像.jpeg','HEIF画像.JPEG','HEIF画像.jpg','HEIF画像.JPG','被写体.png','被写体.PNG'],
@@ -349,12 +369,13 @@ const rand = (a,b) => a + Math.random()*(b-a);
 /* ---------- セーブ ---------- */
 const KEY = 'literaGacha.v1';
 const TEST = Number(new URLSearchParams(location.search).get('test')) || 0;
-let state = { count:0, owned:{}, custom:[], muted:false, nextId:20 };
+let state = { count:0, owned:{}, custom:[], muted:false, nextId:20, bgm:0 };
 try{
   const s = JSON.parse(localStorage.getItem(KEY));
   if(s && typeof s==='object'){
     state = Object.assign(state, s);
     if(!state.owned || typeof state.owned!=='object') state.owned={};
+    if(typeof state.bgm!=='number' || state.bgm<0 || state.bgm>=BGM_LIST.length) state.bgm=0;
     state.custom = (Array.isArray(state.custom)?state.custom:[]).filter(c=>c && typeof c.text==='string' && c.style in AURA && c.rarity in RANK && c.weight>0);
   }
 }catch(e){}
@@ -470,18 +491,23 @@ const Snd = {
   }
 };
 
-/* ---------- BGM（bgm.mp3 が無くても無音で動く） ---------- */
+/* ---------- BGM（4曲選択・ファイル未配置でも無音で安全動作） ---------- */
 const bgm = $('#bgm-player');
-let bgmBroken=false, bgmHold=false, bgmTimer=0;
-/* 上から順に探す。2番目はMacからアップした時の濁点の分かれたファイル名対策 */
-const BGM_FILES = [...new Set(['うどんスープ 2.mp3', 'うどんスープ 2.mp3'.normalize('NFD'), 'bgm.mp3'])];
-let bgmIndex=0;
+let bgmBroken=false, bgmHold=false, bgmTimer=0, bgmCandidates=[], bgmCandIdx=0;
 bgm.addEventListener('error',()=>{
-  if(++bgmIndex<BGM_FILES.length){ bgm.src=encodeURI(BGM_FILES[bgmIndex]); bgmPlay(); }
+  if(++bgmCandIdx<bgmCandidates.length){ bgm.src=encodeURI(bgmCandidates[bgmCandIdx]); bgmPlay(); }
   else bgmBroken=true;
 });
-bgm.src=encodeURI(BGM_FILES[0]);
-bgm.volume=.4;
+function setBgm(idx, autoplay=false){
+  const name = BGM_LIST[idx] || BGM_LIST[0];
+  bgmCandidates = [...new Set([name, name.normalize('NFD')])];
+  bgmCandIdx = 0; bgmBroken = false;
+  bgm.pause(); bgm.currentTime = 0;
+  bgm.src = encodeURI(bgmCandidates[0]);
+  bgm.volume = .4;
+  if(autoplay) bgmPlay();
+}
+setBgm(state.bgm, false);
 function bgmPlay(){
   if(bgmBroken||bgmHold||state.muted||document.hidden) return;
   clearInterval(bgmTimer); bgm.volume=.4;
@@ -500,6 +526,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 function syncMute(){
   $('#soundBtn').textContent = state.muted?'🔇':'🔊';
+  $('#bgmSel').value = String(state.bgm);
   bgm.muted = state.muted;
   if(Snd.master) Snd.master.gain.value = state.muted?0:.55;
   if(state.muted) bgm.pause(); else bgmPlay();
@@ -893,9 +920,10 @@ $('#dexBtn').onclick=()=>{ Snd.tap(); $('#dex').hidden=false; renderDex(); };
 $('#makerBtn').onclick=openMaker;
 $('#dexMaker').onclick=openMaker;
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ Snd.tap(); $('#'+b.dataset.close).hidden=true; FX.clear(); bgmResume(); });
+$('#bgmSel').onchange=e=>{ state.bgm=Number(e.target.value)||0; save(); if(!state.muted) Snd.init(); setBgm(state.bgm,true); Snd.tap(); };
 $('#soundBtn').onclick=()=>{ state.muted=!state.muted; save(); if(!state.muted) Snd.init(); syncMute(); Snd.tap(); };
 $('#resetBtn').onclick=()=>ask('図鑑・累計回数・自作カードをすべて消します。元に戻せません。',()=>{
-  state={count:0,owned:{},custom:[],muted:state.muted,nextId:20}; save(); refresh(); renderDex(); toast('リセットしました');
+  state={count:0,owned:{},custom:[],muted:state.muted,nextId:20,bgm:state.bgm}; save(); refresh(); renderDex(); toast('リセットしました');
 });
 
 /* ---------- 画像読み込み（無ければ代替デザイン） ---------- */
