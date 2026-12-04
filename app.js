@@ -22,7 +22,7 @@ const gachaPool = [
   { id:17, rarity:'N',   weight:5, style:'silver',  text:'ダメだよね！' },
   { id:18, rarity:'N',   weight:5, style:'silver',  text:'アニメーション' },
   { id:19, rarity:'N.K', weight:5, style:'dasa',    text:'鐘のなる前には\n席ついて' },
-  { id:20, rarity:'UR',  weight:5, style:'gold',    text:'たまにさ\nガチでやばい奴\nいるんだよね\n人のものなのに\n食っちゃうとか' },
+  { id:20, rarity:'UR',  weight:5, style:'gold',    text:'たまにさ\nガチでやばい奴\nいるんだよね\n人のものなのに\n勝手に\n食っちゃうとか' },
   { id:21, rarity:'UR',  weight:5, style:'dasa',    text:'体育の余事象' },
   { id:22, rarity:'SR',  weight:5, style:'dasa',    text:'黒板消しとけよ\n😡😡😠😡😡' },
   { id:23, rarity:'N',   weight:5, style:'dasa',    text:'チャイム鳴る\n前に座れよ\n😡😠😡' }
@@ -220,6 +220,67 @@ const Snd = {
       try { src.stop(); } catch (e) {}
     });
     this.activeNodes = [];
+  },
+
+  noise({ dur = 0.08, vol = 0.3, f = 2000, to = 0, q = 1, type = 'bandpass', att = 0.002 } = {}) {
+    if (state.muted) return;
+    if (!this.init()) return;
+    try {
+      const c = this.ctx;
+      if (c.state !== 'running') c.resume().catch(() => {});
+      if (!this.noiseBuf) {
+        const len = c.sampleRate;
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
+      }
+      const t0 = c.currentTime;
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+
+      const filter = c.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.setValueAtTime(Math.max(20, f), t0);
+      if (to > 0) filter.frequency.exponentialRampToValueAtTime(Math.max(20, to), t0 + dur);
+      filter.Q.value = q;
+
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(Math.min(1.2, Math.max(0.001, vol)), t0 + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.master);
+      src.start(t0, Math.random() * 0.5);
+      src.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  },
+
+  tone(freq = 440, { dur = 0.3, vol = 0.2, to = 0, type = 'sine', att = 0.005 } = {}) {
+    if (state.muted) return;
+    if (!this.init()) return;
+    try {
+      const c = this.ctx;
+      if (c.state !== 'running') c.resume().catch(() => {});
+      const t0 = c.currentTime;
+      const osc = c.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), t0);
+      if (to > 0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t0 + dur);
+
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(Math.min(1.2, Math.max(0.001, vol)), t0 + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch (e) {}
   },
 
   tap() {
