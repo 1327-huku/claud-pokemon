@@ -1,4 +1,4 @@
-const CACHE_NAME = 'litera-gacha-v4';
+const CACHE_NAME = 'litera-gacha-v5';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -28,11 +28,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  // iOS Safariの<audio>はHTTP Rangeリクエストを使うため、音声ファイルはSWを通さず直接通信させる
   if (url.pathname.toLowerCase().endsWith('.mp3') || event.request.headers.has('range')) {
     return;
   }
-  // HTML/JSはネットワーク優先（更新を即座に反映し、オフライン時のみキャッシュ使用）
   event.respondWith(
     fetch(event.request).then(response => {
       if (response && response.status === 200 && response.type === 'basic') {
