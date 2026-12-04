@@ -7,8 +7,11 @@
 <meta name="theme-color" content="#0b1030">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Litera Gacha">
 <title>Litera Gacha</title>
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231a2a6c'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@900&family=Zen+Kaku+Gothic+New:wght@700;900&family=Cinzel:wght@800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -34,18 +37,20 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 /* ---------- 上部バー ---------- */
 #top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;z-index:3}
 .glass{background:rgba(12,16,52,.55);border:1px solid rgba(255,255,255,.35);border-radius:99px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25)}
-#dexBtn{padding:9px 14px;font-size:14px}
+.top-l{display:flex;align-items:center;min-width:0}
+#dexBtn{padding:9px 14px;font-size:14px;white-space:nowrap}
 #dexBtn b{color:#ffe38a;margin-left:5px}
-#countLbl{font-size:12px;margin-left:7px;text-shadow:0 1px 4px #000}
+#countLbl{font-size:12px;margin-left:7px;text-shadow:0 1px 4px #000;white-space:nowrap}
 .top-r{display:flex;align-items:center;gap:6px;flex:none}
 #top #bgmSel{width:auto;max-width:124px;height:42px;padding:0 24px 0 11px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;
   background:rgba(12,16,52,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ffe38a' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E") no-repeat right 10px center;
-  border:1px solid rgba(255,255,255,.35);appearance:none;-webkit-appearance:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer}
+  border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);appearance:none;-webkit-appearance:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer}
 #top #bgmSel option{background:#151a4a;color:#fff}
 #soundBtn{width:42px;height:42px;font-size:18px;flex:none}
 #title{position:absolute;top:calc(env(safe-area-inset-top) + 68px);width:100%;text-align:center;pointer-events:none}
 #title h1{font-family:Cinzel,serif;font-size:34px;letter-spacing:.08em;background:linear-gradient(180deg,#fff 30%,#ffe08a 60%,#c8902a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(20,10,60,.9))}
 #title p{font-size:11px;letter-spacing:.35em;text-shadow:0 1px 6px #000}
+#offlineBadge{display:inline-block;margin-top:4px;font-size:10px;letter-spacing:.1em;padding:2px 10px;border-radius:99px;background:rgba(255,190,40,.22);border:1px solid rgba(255,215,100,.5);color:#ffe799}
 
 /* ---------- パック ---------- */
 #packZone{position:absolute;left:50%;top:48%;width:min(66%,300px,34vh);aspect-ratio:3/4.4;transform:translate(-50%,-50%)}
@@ -146,9 +151,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #vInfo{position:absolute;top:calc(env(safe-area-inset-top) + 20px);width:100%;text-align:center;pointer-events:none}
 #vInfo em{display:inline-block;font-style:normal;font-size:12px;padding:4px 16px}
 #vInfo .new{color:#ffe14d;margin-left:8px;font-weight:900}
-#vBtns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 30px);display:flex;justify-content:center;gap:12px}
-#vBtns .glass{padding:13px 22px}
-#vBtns .cta{min-width:0;font-size:16px;padding:13px 24px}
+#vBtns{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 30px);display:flex;justify-content:center;gap:10px;padding:0 14px}
+#vBtns .glass{padding:13px 18px;font-size:14px}
+#vBtns .cta{min-width:0;font-size:16px;padding:13px 22px}
 #vHint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 96px);width:100%;text-align:center;font-size:11px;opacity:.6;pointer-events:none}
 
 /* ---------- カード ---------- */
@@ -189,8 +194,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .s-dasa .quote{font-weight:400;text-shadow:none}
 .s-dasa .nk{align-self:center;border:2px solid #e9ece4;font-size:6cqw;padding:1cqw 7cqw;margin:4cqw}
 .s-dasa .glare,.s-dasa .shine{display:none}
-.art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:0}
 .art-back{object-fit:cover;filter:blur(12px) brightness(.45);transform:scale(1.15)}
+.photo-dim{position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.35),rgba(0,0,0,.62));z-index:1;pointer-events:none}
+.has-photo .head,.has-photo .foot{color:#fff;text-shadow:0 1px 4px #000,0 0 8px rgba(0,0,0,.85)}
+.has-photo .quote{color:#fff;-webkit-text-stroke:1.4cqw rgba(0,0,0,.85);paint-order:stroke fill;text-shadow:0 .4cqw 1.4cqw #000,0 0 2.5cqw rgba(0,0,0,.9)}
 
 /* ---------- 一覧・モーダル ---------- */
 .sheet{z-index:15;background:linear-gradient(180deg,rgba(14,18,56,.97),rgba(6,6,22,.99));display:flex;flex-direction:column}
@@ -210,16 +218,23 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .locked b{font-size:26px}
 .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes pop{from{transform:scale(.2) rotate(-12deg);opacity:0}}
-.row{display:flex;justify-content:center;gap:12px;margin-top:22px}
-.row .glass{padding:12px 22px}
+.row{display:flex;justify-content:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+.row .glass{padding:12px 20px}
 .danger{display:block;margin:28px auto 0;font-size:12px;color:#ff9a9a;text-decoration:underline}
 label{display:block;font-size:13px;margin:14px 0 6px;color:#cfd6ff}
 textarea,select{width:100%;font:inherit;font-size:16px;color:#fff;background:#1a2058;border:1px solid #5560b0;border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
 input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
+.photo-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.photo-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:12px;background:#26307a;border:1px solid #6b78d6;font-size:14px;cursor:pointer}
+.photo-btn:active{transform:scale(.96)}
+#mPhoto{display:none}
+#mPhotoClear{padding:9px 14px;border-radius:12px;background:rgba(255,80,100,.2);border:1px solid rgba(255,110,130,.5);color:#ffb3be;font-size:13px}
 #preview{width:46%;margin:16px auto}
 .mine{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
 .mine span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.mine button{color:#ff9a9a;flex:none}
+.mine-btns{display:flex;gap:8px;flex:none}
+.mine-btns button{padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.12);font-size:12px}
+.mine-btns button.del{color:#ff9a9a;background:rgba(255,60,80,.16)}
 #dialog{z-index:60;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:30px}
 #dialog>div{background:#151a4a;border:1px solid #6672c8;border-radius:20px;padding:24px 20px;text-align:center;font-size:14px;line-height:1.7;max-width:320px}
 #toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:55;white-space:nowrap;padding:12px 20px;font-size:13px}
@@ -231,7 +246,7 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
 <div id="app">
   <div id="stage">
     <div id="bg"></div><div id="shade"></div>
-    <div id="title"><h1>Litera Gacha</h1><p>リテラ名言収録パック</p></div>
+    <div id="title"><h1>Litera Gacha</h1><p>リテラ名言収録パック</p><span id="offlineBadge" hidden>OFFLINE MODE</span></div>
     <div id="packZone">
       <div id="halo"></div>
       <button id="pack" aria-label="パックを開ける" style="width:100%"><div id="packArt"></div></button>
@@ -240,19 +255,19 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
   </div>
 
   <div id="top">
-    <div><button id="dexBtn" class="glass">📖 図鑑<b id="dexNum">0/19</b></button><span id="countLbl"></span></div>
+    <div class="top-l"><button id="dexBtn" class="glass">📖 図鑑<b id="dexNum">0/23</b></button><span id="countLbl"></span></div>
     <div class="top-r">
       <select id="bgmSel" class="glass" aria-label="BGM選択">
         <option value="0">🎵 うどんジャズ</option>
-        <option value="1">🎵 うどん歌詞あり</option>
-        <option value="2">🎵 BGM3</option>
-        <option value="3">🎵 BGM4</option>
+        <option value="1">🎵 うどんw</option>
+        <option value="2">🎵 うどん2</option>
+        <option value="3">🔇 BGMなし</option>
       </select>
       <button id="soundBtn" class="glass" aria-label="サウンド切替">🔊</button>
     </div>
   </div>
   <div id="bottom">
-    <button id="makerBtn" class="glass sub-btn" hidden>＋ カード作成</button>
+    <button id="makerBtn" class="glass sub-btn">⚙️ カード編集・作成</button>
     <button id="pullBtn" class="cta">パックを引く</button>
   </div>
   <button id="tenBtn">10連</button>
@@ -269,29 +284,64 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
     <header><h2>📖 カード図鑑</h2><button class="close glass" data-close="dex">✕</button></header>
     <div class="scroll">
       <div id="dexRate"></div><div class="bar"><i id="dexBar"></i></div>
-      <div class="row" style="margin-top:12px"><button id="dexMaker" class="glass" hidden>＋ カード作成</button></div>
+      <div class="row" style="margin-top:12px"><button id="dexMaker" class="glass">⚙️ カード編集・作成</button></div>
       <div id="dexGrid" class="grid3"></div>
       <button id="resetBtn" class="danger">記録をリセットする</button>
     </div>
   </section>
 
   <section id="maker" class="layer sheet" hidden>
-    <header><h2>✨ カードメーカー</h2><button class="close glass" data-close="maker">✕</button></header>
+    <header><h2>⚙️ カード編集・作成</h2><button class="close glass" data-close="maker">✕</button></header>
     <div class="scroll">
+      <label for="mTarget">編集するカード / 新規作成</label>
+      <select id="mTarget">
+        <option value="new">✨ 新しいカードを作成</option>
+      </select>
+
       <div id="preview"></div>
+
       <label for="mText">名言テキスト（改行できます）</label>
-      <textarea id="mText" rows="3" maxlength="80" placeholder="ここに名言"></textarea>
+      <textarea id="mText" rows="3" maxlength="100" placeholder="ここに名言"></textarea>
+
       <label for="mRarity">レアリティ</label>
       <select id="mRarity"><option>UR</option><option selected>SR</option><option>N</option><option>N.K</option></select>
+
       <label for="mStyle">演出スタイル</label>
       <select id="mStyle">
-        <option value="gold">ゴールドUR</option><option value="rainbow" selected>レインボーSR</option><option value="psycho">サイコ</option>
-        <option value="taunt">煽り特化</option><option value="dasa">ダサい黒板N.K</option><option value="silver">通常N</option>
+        <option value="emperor">極・帝王UR（神降臨）</option>
+        <option value="gold">ゴールドUR</option>
+        <option value="rainbow" selected>レインボーSR</option>
+        <option value="psycho">サイコUR</option>
+        <option value="horror">ホラーUR</option>
+        <option value="taunt">煽り特化</option>
+        <option value="dasa">ダサい黒板N.K</option>
+        <option value="silver">通常N</option>
       </select>
+
+      <label>カード画像（任意・写真を追加可能）</label>
+      <div class="photo-box">
+        <label for="mPhoto" class="photo-btn">📷 写真を選ぶ</label>
+        <input id="mPhoto" type="file" accept="image/*">
+        <button id="mPhotoClear" type="button" hidden>写真を外す</button>
+      </div>
+
+      <label for="mPhotoMode">画像と文字の表示方法</label>
+      <select id="mPhotoMode">
+        <option value="text" selected>文字のみ（画像なし）</option>
+        <option value="image">写真のみ（フル表示）</option>
+        <option value="overlay">写真 ＋ 文字重ね</option>
+      </select>
+
       <label for="mWeight">出やすさ（重み）: <b id="mWeightNum">5</b>　<span id="mPct"></span></label>
-      <input id="mWeight" type="range" min="1" max="30" value="5">
-      <div class="row"><button id="mSave" class="cta">保存する</button></div>
-      <label style="margin-top:28px">作成済みカード</label><div id="mList"></div>
+      <input id="mWeight" type="range" min="0" max="50" value="5">
+
+      <div class="row">
+        <button id="mSave" class="cta">保存する</button>
+        <button id="mResetCard" class="glass" hidden>初期状態に戻す</button>
+      </div>
+
+      <label style="margin-top:28px">収録カード一覧（タップで編集・確率確認）</label>
+      <div id="mList"></div>
     </div>
   </section>
 
@@ -314,671 +364,6 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
 <audio id="bgm-player" loop preload="auto"></audio>
 
 <script src="tear.js"></script>
-<script>
-'use strict';
-/* =========================================================
-   カードデータ（排出率はここの weight を書き換えるだけ）
-   text の「|」は表示されません。折り返してよい位置の目印です。
-   ========================================================= */
-const gachaPool = [
-  { id:1,  rarity:'UR',  weight:5, style:'emperor', fx:'god',    text:'実川？\n誰だこれ' },
-  { id:2,  rarity:'UR',  weight:5, style:'psycho',  image:true,  text:'今日のテスト|どうだった？\nこれ👍️？ |これ👎️？\nこれの人は|いないよね\n（※スッ…と\n親指で首を切る|ポーズ）？' },
-  { id:3,  rarity:'UR',  weight:5, style:'horror',  fx:'horror', text:'消して' },
-  { id:4,  rarity:'UR',  weight:5, style:'gold',    text:'めっちゃ強い\n（枝様）' },
-  { id:5,  rarity:'SR',  weight:5, style:'rainbow', text:'1234' },
-  { id:6,  rarity:'SR',  weight:5, style:'rainbow', text:'リテラ|リテラ' },
-  { id:7,  rarity:'SR',  weight:5, style:'rainbow', text:'それじゃあ\n始めよぉう' },
-  { id:8,  rarity:'SR',  weight:5, style:'rainbow', text:'某国際会議|行ったんだよね\n（G7サミット！？）' },
-  { id:9,  rarity:'SR',  weight:5, style:'rainbow', text:'そうか....\n(枝様)' },
-  { id:10, rarity:'SR',  weight:5, style:'rainbow', text:'モーリー|ファンタジー' },
-  { id:11, rarity:'N',   weight:5, style:'silver',  fx:'fake',   text:'飯がまずくなる\nだろぉ！！' },
-  { id:12, rarity:'N',   weight:6, style:'silver',  text:'お前ら\n頭悪いな！！' },
-  { id:13, rarity:'N',   weight:6, style:'silver',  text:'これわりと\n間違えやすいので\n気をつけて' },
-  { id:14, rarity:'N',   weight:6, style:'silver',  text:'はいじゃあ|場合分け|しよう' },
-  { id:15, rarity:'N',   weight:6, style:'silver',  text:'ごめん|トラブルバスター|いってた' },
-  { id:16, rarity:'N',   weight:6, style:'taunt',   text:'中学の時|理科の勉強|してこなかった|かぁ....' },
-  { id:17, rarity:'N',   weight:5, style:'silver',  text:'ダメだよね！' },
-  { id:18, rarity:'N',   weight:5, style:'silver',  text:'アニメーション' },
-  { id:19, rarity:'N.K', weight:5, style:'dasa',    text:'鐘のなる前には|席ついて' }
-];
-
-const BGM_LIST = [
-  'うどんスープジャズ.mp3',
-  'うどんスープ歌詞あり.mp3',
-  'BGM3.mp3',
-  'BGM4.mp3'
-];
-
-const ASSETS = {
-  bg:   ['D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png','D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.PNG'],
-  pack: ['HEIF画像.jpeg','HEIF画像.JPEG','HEIF画像.jpg','HEIF画像.JPG','被写体.png','被写体.PNG'],
-  card2:['IMG_4887.jpeg','IMG_4887.jpg','IMG_4887.JPG','IMG_4887.JPEG']
-};
-const AURA = {
-  emperor:['rgba(255,200,60,.95)','rgba(255,40,40,.8)'], psycho:['rgba(255,0,40,.9)','rgba(110,0,0,.9)'],
-  horror:['rgba(130,0,0,.65)','rgba(50,0,0,.6)'], gold:['rgba(255,215,70,.95)','rgba(255,250,200,.8)'],
-  rainbow:['rgba(255,90,205,.85)','rgba(60,235,255,.85)'], silver:['rgba(190,210,255,.45)','rgba(255,255,255,.3)'],
-  taunt:['rgba(190,60,255,.75)','rgba(230,255,0,.65)'], dasa:['transparent','transparent']
-};
-const RANK = {UR:3,SR:2,N:1,'N.K':0};
-
-const $ = s => document.querySelector(s);
-const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
-const rand = (a,b) => a + Math.random()*(b-a);
-
-/* ---------- セーブ ---------- */
-const KEY = 'literaGacha.v1';
-const TEST = Number(new URLSearchParams(location.search).get('test')) || 0;
-let state = { count:0, owned:{}, custom:[], muted:false, nextId:20, bgm:0 };
-try{
-  const s = JSON.parse(localStorage.getItem(KEY));
-  if(s && typeof s==='object'){
-    state = Object.assign(state, s);
-    if(!state.owned || typeof state.owned!=='object') state.owned={};
-    if(typeof state.bgm!=='number' || state.bgm<0 || state.bgm>=BGM_LIST.length) state.bgm=0;
-    state.custom = (Array.isArray(state.custom)?state.custom:[]).filter(c=>c && typeof c.text==='string' && c.style in AURA && c.rarity in RANK && c.weight>0);
-  }
-}catch(e){}
-function save(){
-  if(TEST) return;
-  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ toast('保存できませんでした（プライベートモード？）'); }
-}
-const allCards = () => gachaPool.concat(state.custom.map((c,i)=>({...c, no:20+i, custom:true})));
-const noOf = c => c.no || c.id;
-const pad = n => String(n).padStart(2,'0');
-const unlocked = () => state.custom.length>0 || gachaPool.every(c=>state.owned[c.id]);
-
-function draw(){
-  const cards = allCards();
-  if(TEST){ const f=cards.find(c=>noOf(c)===TEST); if(f) return f; }
-  let r = Math.random()*cards.reduce((s,c)=>s+c.weight,0);
-  for(const c of cards){ r-=c.weight; if(r<0) return c; }
-  return cards[cards.length-1];
-}
-function acquire(c){
-  const isNew = !state.owned[c.id];
-  state.owned[c.id] = (state.owned[c.id]||0)+1;
-  return isNew;
-}
-
-/* =========================================================
-   サウンド（Web Audio で全部合成）
-   ========================================================= */
-const Snd = {
-  ctx:null, master:null, bus:null, verb:null,
-  init(){
-    if(!this.ctx){
-      const AC = window.AudioContext||window.webkitAudioContext; if(!AC) return false;
-      const c = this.ctx = new AC();
-      const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
-      this.master = c.createGain(); this.master.gain.value = state.muted?0:.55; this.master.connect(comp);
-      const len=c.sampleRate*2.4, ir=c.createBuffer(2,len,c.sampleRate);
-      for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
-      this.ir=ir;
-      const nb=this.nbuf=c.createBuffer(1,c.sampleRate*2,c.sampleRate), d=nb.getChannelData(0);
-      for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-      this.newBus();
-    }
-    if(this.ctx.state!=='running') this.ctx.resume().catch(()=>{});
-    return true;
-  },
-  newBus(){
-    const c=this.ctx;
-    this.bus=c.createGain(); this.bus.connect(this.master);
-    this.verb=c.createConvolver(); this.verb.buffer=this.ir;
-    const wet=c.createGain(); wet.gain.value=.35; this.verb.connect(wet); wet.connect(this.bus);
-  },
-  stopAll(){
-    if(!this.ctx) return;
-    const old=this.bus; old.gain.setTargetAtTime(0,this.ctx.currentTime,.02);
-    setTimeout(()=>old.disconnect(),150); this.newBus();
-  },
-  env(t,dur,vol,att,rev){
-    const g=this.ctx.createGain();
-    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-    g.connect(this.bus); if(rev) g.connect(this.verb); return g;
-  },
-  tone(f,{at=0,dur=.3,vol=.3,type='sine',to=0,att=.01,rev=false,lp=0,detune=0}={}){
-    if(!this.init()) return;
-    const c=this.ctx,t=c.currentTime+at,o=c.createOscillator();
-    o.type=type; o.detune.value=detune; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
-    let n=o; if(lp){ const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=lp; o.connect(fl); n=fl; }
-    n.connect(this.env(t,dur,vol,att,rev)); o.start(t); o.stop(t+dur+.05);
-  },
-  noise({at=0,dur=.4,vol=.3,f=1000,to=0,type='bandpass',q=1,att=.005,rev=false}={}){
-    if(!this.init()) return;
-    const c=this.ctx,t=c.currentTime+at,s=c.createBufferSource(),fl=c.createBiquadFilter();
-    s.buffer=this.nbuf; s.loop=true; fl.type=type; fl.Q.value=q; fl.frequency.setValueAtTime(f,t); if(to) fl.frequency.exponentialRampToValueAtTime(to,t+dur);
-    s.connect(fl); fl.connect(this.env(t,dur,vol,att,rev)); s.start(t); s.stop(t+dur+.05);
-  },
-  tap(){ this.tone(880,{dur:.09,vol:.18,type:'triangle',to:1500}); },
-  charge(){
-    this.tone(110,{dur:1.15,vol:.22,type:'sawtooth',to:1320,att:1,lp:3000});
-    this.tone(220,{dur:1.15,vol:.14,type:'square',to:1760,att:1,lp:2400});
-    this.noise({dur:1.15,vol:.28,f:300,to:9000,att:1.05});
-    [523,659,784,1047].forEach((f,i)=>this.tone(f,{at:i*.24,dur:.22,vol:.18,type:'triangle',rev:true}));
-    this.tone(120,{dur:.5,vol:.6,to:35});
-  },
-  burst(){ this.noise({dur:.8,vol:.5,f:6000,to:200,type:'lowpass',rev:true}); this.tone(160,{dur:.7,vol:.7,to:30}); },
-  reveal(c){
-    if(c.style==='dasa') return this.schoolBell();
-    if(c.style==='taunt') return [440,415,392,330].forEach((f,i)=>this.tone(f,{at:i*.17,dur:i===3?.7:.16,vol:.2,type:'square',lp:1500,to:i===3?260:0}));
-    if(c.style==='psycho'){ [110,117,156].forEach(f=>this.tone(f,{dur:2,vol:.18,type:'sawtooth',lp:900,rev:true})); return this.tone(1760,{dur:1.4,vol:.08,to:1650,rev:true}); }
-    if(c.rarity==='N') return [784,1047].forEach((f,i)=>this.tone(f,{at:i*.09,dur:.4,vol:.18,rev:true}));
-    const notes = c.rarity==='UR' ? [523,659,784,1047,1319,1568,2093] : [587,740,880,1175,1480];
-    notes.forEach((f,i)=>{ this.tone(f,{at:i*.07,dur:.9,vol:.17,type:'triangle',rev:true}); this.tone(f*2,{at:i*.07,dur:.5,vol:.05,rev:true}); });
-  },
-  schoolBell(){
-    [659,523,587,392, 392,587,659,523].forEach((f,i)=>this.tone(f,{at:i*.42+(i>3?.3:0),dur:.8,vol:.17,type:'triangle',detune:rand(-18,18)}));
-  },
-  fanfare(){
-    const chord=(notes,at,dur)=>notes.forEach(f=>[1,2,3,4].forEach((h,i)=>this.tone(f*h,{at,dur,vol:[.075,.04,.022,.016][i],type:i?'sine':'sawtooth',lp:i?0:1600,att:.07,rev:true,detune:rand(-4,4)})));
-    chord([130.8,196,261.6,329.6],0,1.1); chord([174.6,220,349.2,440],.9,1); chord([196,293.7,392,493.9],1.7,.9); chord([65.4,130.8,261.6,329.6,392,523.3],2.45,2.8);
-    [0,.9,1.7,2.45,3.1].forEach(at=>[1,2.01,2.76,5.4,8.9].forEach((r,i)=>this.tone(523*r,{at,dur:2.4/(1+i*.5),vol:.14/(i+1),rev:true})));
-  },
-  thunder(){ this.noise({dur:.18,vol:.8,f:2500,type:'highpass'}); this.noise({at:.05,dur:1.4,vol:.6,f:900,to:60,type:'lowpass',rev:true}); },
-  gan(){
-    for(let i=0;i<4;i++){ const at=i*.2;
-      this.tone(98,{at,dur:.2,vol:.55,type:'square',to:45,lp:900});
-      this.tone(740,{at,dur:.16,vol:.12,type:'square'}); this.tone(1047,{at,dur:.16,vol:.09,type:'sawtooth'});
-      this.noise({at,dur:.12,vol:.4,f:3200}); }
-  },
-  horror(){
-    [38,40.3,57].forEach(f=>this.tone(f,{dur:7,vol:.4,type:'sawtooth',lp:220,att:.8}));
-    this.noise({dur:6,vol:.09,f:3500,q:.5,att:.05});
-    for(let i=0;i<5;i++){ this.tone(70,{at:1+i*1.15,dur:.25,vol:.6,to:35}); this.tone(60,{at:1.25+i*1.15,dur:.25,vol:.4,to:30}); }
-    this.tone(1244,{at:2.5,dur:3.5,vol:.045,att:2,rev:true}); this.tone(1318,{at:2.5,dur:3.5,vol:.045,att:2,rev:true});
-  }
-};
-
-/* ---------- BGM（4曲選択・ファイル未配置でも無音で安全動作） ---------- */
-const bgm = $('#bgm-player');
-let bgmBroken=false, bgmHold=false, bgmTimer=0, bgmCandidates=[], bgmCandIdx=0;
-bgm.addEventListener('error',()=>{
-  if(++bgmCandIdx<bgmCandidates.length){ bgm.src=encodeURI(bgmCandidates[bgmCandIdx]); bgmPlay(); }
-  else bgmBroken=true;
-});
-function setBgm(idx, autoplay=false){
-  const name = BGM_LIST[idx] || BGM_LIST[0];
-  bgmCandidates = [...new Set([name, name.normalize('NFD')])];
-  bgmCandIdx = 0; bgmBroken = false;
-  bgm.pause(); bgm.currentTime = 0;
-  bgm.src = encodeURI(bgmCandidates[0]);
-  bgm.volume = .4;
-  if(autoplay) bgmPlay();
-}
-setBgm(state.bgm, false);
-function bgmPlay(){
-  if(bgmBroken||bgmHold||state.muted||document.hidden) return;
-  clearInterval(bgmTimer); bgm.volume=.4;
-  if(bgm.paused) bgm.play().catch(()=>{});
-}
-function bgmDuck(){
-  bgmHold=true; clearInterval(bgmTimer);
-  bgmTimer=setInterval(()=>{ const v=bgm.volume-.07; if(v<=.02||bgm.volume===1){ clearInterval(bgmTimer); bgm.pause(); } else bgm.volume=v; },40);
-  setTimeout(()=>{ if(bgmHold){ clearInterval(bgmTimer); bgm.pause(); } },320); // iOSは音量変更不可のため
-}
-function bgmResume(){ if(bgmHold){ bgmHold=false; bgmPlay(); } }
-['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ if(!state.muted) Snd.init(); bgmPlay(); },{passive:true}));
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){ bgm.pause(); if(Snd.ctx) Snd.ctx.suspend(); }
-  else { if(Snd.ctx) Snd.ctx.resume().catch(()=>{}); bgmPlay(); }
-});
-function syncMute(){
-  $('#soundBtn').textContent = state.muted?'🔇':'🔊';
-  $('#bgmSel').value = String(state.bgm);
-  bgm.muted = state.muted;
-  if(Snd.master) Snd.master.gain.value = state.muted?0:.55;
-  if(state.muted) bgm.pause(); else bgmPlay();
-}
-
-/* =========================================================
-   パーティクル
-   ========================================================= */
-const FX = (()=>{
-  const cv=$('#fx'), g=cv.getContext('2d');
-  let W=0,H=0,ps=[],bolts=[],raf=0,last=0;
-  function resize(){ const d=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*d; cv.height=H*d; g.setTransform(d,0,0,d,0,0); }
-  addEventListener('resize',resize); resize();
-  function run(){ if(!raf){ last=performance.now(); raf=requestAnimationFrame(loop); } }
-  function shape(p){
-    const s=p.s; g.fillStyle=p.c; g.beginPath();
-    if(p.t==='star'){ for(let i=0;i<10;i++){ const a=i*Math.PI/5, r=i%2?s*.42:s; g.lineTo(Math.sin(a)*r,-Math.cos(a)*r); } g.fill(); }
-    else if(p.t==='diamond'){ g.moveTo(0,-s); g.lineTo(s*.62,0); g.lineTo(0,s); g.lineTo(-s*.62,0); g.fill(); }
-    else if(p.t==='feather'){
-      g.moveTo(0,-s*1.7); g.bezierCurveTo(s*.85,-s*.8,s*.65,s*.7,0,s*1.2); g.bezierCurveTo(-s*.6,s*.5,-s*.7,-s*.8,0,-s*1.7); g.fill();
-      g.strokeStyle='#fff8d8'; g.lineWidth=1.2; g.beginPath(); g.moveTo(0,-s*1.5); g.quadraticCurveTo(s*.1,0,0,s*1.9); g.stroke();
-    } else { g.arc(0,0,s*.45,0,7); g.fill(); }
-  }
-  function loop(now){
-    const dt=Math.min((now-last)/16.67,3); last=now;
-    g.clearRect(0,0,W,H);
-    ps=ps.filter(p=>{
-      p.life-=dt; if(p.life<=0||p.y>H+60) return false;
-      p.vy+=p.g*dt; p.vx*=p.drag; p.vy*=p.drag; p.x+=(p.vx+(p.sway?Math.sin(p.life*.045)*p.sway:0))*dt; p.y+=p.vy*dt; p.r+=p.vr*dt;
-      g.save(); g.translate(p.x,p.y); g.rotate(p.t==='feather'?Math.sin(p.life*.045)*.8:p.r); g.globalAlpha=Math.min(1,p.life/30);
-      if(p.t!=='feather'){ g.globalCompositeOperation='lighter'; g.fillStyle=p.c; g.globalAlpha*=.22; g.beginPath(); g.arc(0,0,p.s*1.7,0,7); g.fill(); g.globalAlpha/=.22; }
-      shape(p); g.restore(); return true;
-    });
-    bolts=bolts.filter(b=>{
-      b.life-=dt; if(b.life<=0) return false;
-      g.save(); g.globalAlpha=Math.min(1,b.life/10)*(Math.random()<.25?.4:1); g.lineJoin='round';
-      [[12,'rgba(120,170,255,.35)'],[5,'rgba(255,230,140,.85)'],[2,'#fff']].forEach(([w,c])=>{ g.lineWidth=w; g.strokeStyle=c; g.beginPath(); b.pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.stroke(); });
-      g.restore(); return true;
-    });
-    if(ps.length||bolts.length) raf=requestAnimationFrame(loop); else { raf=0; g.clearRect(0,0,W,H); }
-  }
-  const add=o=>{ if(ps.length<420) ps.push(Object.assign({vx:0,vy:0,g:0,drag:1,r:rand(0,6),vr:rand(-.08,.08),life:90,sway:0},o)); };
-  return {
-    spark(x,y,colors,n=5){
-      for(let i=0;i<n;i++) add({t:i%3?'dot':'star',x,y,vx:rand(-5,5),vy:rand(-8,2),g:.3,drag:.96,s:rand(2,6),c:colors[i%colors.length],life:rand(22,48)});
-      run();
-    },
-    explode(colors,n=90,y=H*.46){
-      for(let i=0;i<n;i++){ const a=rand(0,6.283), v=rand(3,15);
-        add({t:['star','diamond','dot'][i%3],x:W/2,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.1,drag:.955,s:rand(3,11),c:colors[i%colors.length],life:rand(45,100)}); }
-      run();
-    },
-    feathers(n=55){
-      for(let i=0;i<n;i++) add({t:'feather',x:rand(0,W),y:rand(-H*.9,-20),vy:rand(1,2.4),s:rand(7,15),c:['#ffd34d','#ffe99a','#e7a81c'][i%3],life:700,sway:rand(.4,1.6),vr:0});
-      run();
-    },
-    lightning(n=5){
-      for(let k=0;k<n;k++){
-        let x=rand(W*.1,W*.9), y=-10; const pts=[[x,y]], end=H*rand(.6,1.05);
-        while(y<end){ y+=rand(18,55); x+=rand(-42,42); pts.push([x,y]); }
-        bolts.push({pts,life:rand(18,45)});
-      }
-      run();
-    },
-    clear(){ ps=[]; bolts=[]; }
-  };
-})();
-const burstColors = c => ({
-  emperor:['#ffd34d','#fff3b0','#ff5a3c'], gold:['#ffd34d','#fff6c0','#ffae00'], psycho:['#ff0030','#8a0015','#ff6b7d'],
-  rainbow:['#ff6bd0','#5ee8ff','#fff27a','#8dff9e'], silver:['#fff','#cfe0ff'], taunt:['#eaff00','#ff2fd0','#a33bff'], dasa:[], horror:['#600']
-})[c.style];
-
-/* =========================================================
-   カード描画
-   ========================================================= */
-let card2Url = null;
-function makeCard(c){
-  const root=el('div','card s-'+c.style+(['rainbow','gold','emperor','psycho'].includes(c.style)?' has-shine':''));
-  const face=el('div','face'), inner=el('div','inner'); face.append(inner); root.append(face);
-  const dasa=c.style==='dasa';
-  if(c.image && card2Url){
-    const back=el('img','art art-back'), art=el('img','art'); back.src=art.src=card2Url; back.alt=''; art.alt=c.text.replace(/\|/g,'');
-    inner.append(back,art);
-  }else{
-    if(!dasa){
-      const head=el('div','head'); head.append(el('span','rar',c.rarity), el('span','','No.'+pad(noOf(c)))); inner.append(head);
-    }
-    if(c.style==='emperor'){
-      const d=el('div','dust');
-      for(let i=0;i<18;i++){ const p=el('i'); p.style.cssText=`left:${(i*53)%100}%;animation-duration:${2.4+(i%5)*.6}s;animation-delay:${-(i*.43)}s`; d.append(p); }
-      inner.append(d);
-    }
-    if(c.style==='taunt'){
-      for(let i=0;i<16;i++){ const q=el('span','qm',i%3?'？':'?'); q.style.cssText=`left:${(i%4)*25+(i%8>3?9:1)}%;top:${Math.floor(i/4)*24+4}%;font-size:${9+(i*7)%12}cqw;rotate:${(i*47)%60-30}deg`; inner.append(q); }
-    }
-    const body=el('div','body'), q=el('div','quote');
-    if(c.custom) q.textContent=c.text;
-    else c.text.split('\n').forEach((line,i)=>{ if(i) q.append('\n'); line.split('|').forEach(part=>q.append(el('span','',part))); });
-    body.append(q); inner.append(body);
-    if(dasa) inner.append(el('div','nk',c.rarity));
-    else { const foot=el('div','foot'); foot.append(el('span','','LITERA'), el('span','',c.custom?'ORIGINAL':'MEIGEN PACK')); inner.append(foot); }
-  }
-  root.append(el('div','shine'), el('div','glare'));
-  return root;
-}
-/* 文字量に合わせてフォントサイズを自動調整（画面に追加した後に呼ぶ） */
-function fit(root){
-  const q=root.querySelector('.quote'); if(!q) return;
-  const body=q.parentElement, w=root.clientWidth; if(!w) return;
-  const longest=Math.max(...q.textContent.split('\n').map(l=>[...l].length));
-  const max=w*(q.textContent.length<=5?.27:longest<=5?.19:.135);
-  const ok=()=>q.scrollWidth<=body.clientWidth+1 && q.scrollHeight<=body.clientHeight*.96;
-  const search=()=>{ let lo=1,hi=max; for(let i=0;i<12;i++){ const m=(lo+hi)/2; q.style.fontSize=m+'px'; ok()?lo=m:hi=m; } q.style.fontSize=lo+'px'; return lo; };
-  q.style.whiteSpace='pre'; q.querySelectorAll('span').forEach(s=>s.style.display='inline');
-  if(search() >= w*.088) return;               // 指定の改行だけで十分大きい
-  q.style.whiteSpace='pre-wrap'; q.querySelectorAll('span').forEach(s=>s.style.display='inline-block');
-  search();
-}
-const fitAll = box => box.querySelectorAll('.card').forEach(fit);
-
-const circleSVG = color => {
-  let t=''; for(let i=0;i<24;i++) t+=`<path d="M100 8 L103 16 L100 24 L97 16Z" transform="rotate(${i*15} 100 100)"/>`;
-  return `<svg viewBox="0 0 200 200" fill="none" stroke="${color}" stroke-width="1"><circle cx="100" cy="100" r="97"/><circle cx="100" cy="100" r="92" stroke-dasharray="2 5" stroke-width="3"/><circle cx="100" cy="100" r="74"/><path d="M100 26L164 137H36Z M100 174L36 63H164Z"/><circle cx="100" cy="100" r="37" stroke-dasharray="9 4"/><g fill="${color}" stroke="none">${t}</g></svg>`;
-};
-
-/* =========================================================
-   3D鑑賞
-   ========================================================= */
-const viewer=$('#viewer'), tilt=$('#tilt');
-let cur={rx:0,ry:0,mx:50,my:30}, tgt=null, drag=false, dragMoved=false, lastDragEnd=0, start=null, vRaf=0, openedAt=0;
-function vLoop(t){
-  if(viewer.hidden){ vRaf=0; return; }
-  const idle={rx:Math.sin(t/1300)*4,ry:Math.cos(t/1700)*7,mx:50+Math.cos(t/1700)*30,my:35+Math.sin(t/1300)*18};
-  const goal=tgt||idle;
-  for(const k in cur) cur[k]+=(goal[k]-cur[k])*(drag?.35:.08);
-  tilt.style.transform=`rotateX(${cur.rx}deg) rotateY(${cur.ry}deg)`;
-  const card=tilt.firstElementChild;
-  if(card){ card.style.setProperty('--mx',cur.mx+'%'); card.style.setProperty('--my',cur.my+'%'); }
-  vRaf=requestAnimationFrame(vLoop);
-}
-function point(e){
-  const r=$('#holder').getBoundingClientRect();
-  const x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)), y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
-  tgt={rx:(.5-y)*44, ry:(x-.5)*44, mx:x*100, my:y*100};
-}
-viewer.addEventListener('pointerdown',e=>{
-  if(e.target.closest('button')) return;
-  start={x:e.clientX,y:e.clientY,onCard:!!e.target.closest('#holder')}; dragMoved=false;
-  drag=true; if(start.onCard) point(e);
-  try{ viewer.setPointerCapture(e.pointerId); }catch(_){}
-});
-viewer.addEventListener('pointermove',e=>{
-  if(!drag) { if(e.pointerType==='mouse') point(e); return; }
-  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>8) dragMoved=true;
-  point(e);
-});
-function endDrag(e){
-  if(!drag) return; drag=false; tgt=null;
-  if(dragMoved){ lastDragEnd=performance.now(); return; }
-  const now=performance.now();
-  if(e.type==='pointerup' && !start.onCard && now-lastDragEnd>350 && now-openedAt>600) closeViewer();
-}
-viewer.addEventListener('pointerup',endDrag);
-viewer.addEventListener('pointercancel',endDrag);
-viewer.addEventListener('pointerleave',()=>{ if(!drag) tgt=null; });
-
-function openViewer(c,{pulled=false,isNew=false}={}){
-  const fx=$('#vFx'), [a1,a2]=AURA[c.style];
-  viewer.style.setProperty('--a1',a1); viewer.style.setProperty('--a2',a2);
-  viewer.style.background = c.style==='dasa' ? '#3b3b36' : c.style==='horror' ? '#020000' : '';
-  fx.innerHTML='';
-  if(c.style!=='dasa'){
-    fx.innerHTML='<div class="aura"></div>';
-    if(c.style==='emperor') fx.innerHTML+=`<div id="pillar"></div><div class="circle">${circleSVG('#ffd45a')}</div><div class="circle two">${circleSVG('#fff0b0')}</div>`;
-    fx.innerHTML+='<div class="glow"></div>';
-  }
-  const info=$('#vInfo'); info.innerHTML='';
-  const em=el('em','glass',`No.${pad(noOf(c))}　${c.rarity}　所持 ×${state.owned[c.id]||0}`); info.append(em);
-  if(isNew) em.append(el('span','new','NEW!'));
-  const card=makeCard(c); tilt.innerHTML=''; tilt.append(card);
-  const btns=$('#vBtns'); btns.innerHTML='';
-  const back=el('button','glass',pulled?'ホームへ':'閉じる'); back.onclick=closeViewer; btns.append(back);
-  if(pulled){ const again=el('button','cta','もう1回引く'); again.onclick=()=>{ closeViewer(); pull(); }; btns.append(again); }
-  viewer.hidden=false; openedAt=performance.now(); tgt=null; drag=false;
-  fit(card);
-  const en=$('#enter'); en.style.animation='none'; void en.offsetWidth; en.style.animation='';
-  if(!vRaf) vRaf=requestAnimationFrame(vLoop);
-}
-function closeViewer(){
-  viewer.hidden=true; $('#vFx').innerHTML=''; tilt.innerHTML='';
-  FX.clear(); Snd.stopAll();
-  if($('#ten').hidden && $('#dex').hidden) bgmResume();
-}
-
-/* =========================================================
-   開封シーケンス
-   ========================================================= */
-let busy=false;
-const wait = ms => new Promise(r=>setTimeout(r,ms));
-function flash(){ const f=$('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
-function shake(){ const a=$('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
-function startCharge(){
-  $('#app').classList.add('summoning');
-  $('#bg').classList.add('boost');
-  $('#sunburst').classList.add('go');
-  const w=el('div','wave'); $('#fxUnder').append(w); setTimeout(()=>w.remove(),800);
-  if(!(window.Tear && Tear.charge())) $('#pack').classList.add('escalate');
-  shake(); Snd.charge();
-  if(navigator.vibrate) navigator.vibrate(60);
-}
-function endCharge(){
-  $('#app').classList.remove('summoning','shake');
-  $('#bg').classList.remove('boost');
-  $('#sunburst').classList.remove('go');
-  $('#pack').classList.remove('escalate');
-  if(window.Tear) Tear.close();
-}
-function showBands(){
-  const b=$('#bands'); b.innerHTML=''; b.hidden=false;
-  [[18,0],[42,.1],[66,.2]].forEach(([top,delay])=>{ const d=el('div','band','ガンガンガンガンッ'); d.style.top=top+'%'; d.style.animationDelay=delay+'s'; b.append(d); });
-  Snd.gan(); shake();
-  setTimeout(()=>b.hidden=true,1450);
-}
-async function godSequence(){
-  const god=$('#god');
-  bgmDuck(); Snd.stopAll();                 // 時間停止：完全な無音と暗転
-  god.className=''; god.innerHTML=''; god.hidden=false;
-  await wait(1100);
-  god.classList.add('open'); god.append(el('b','','神 降 臨'));
-  flash(); shake(); FX.lightning(7); Snd.thunder(); Snd.fanfare();
-  if(navigator.vibrate) navigator.vibrate([120,60,220]);
-  await wait(350); FX.lightning(4);
-  await wait(900);
-  god.hidden=true; flash();
-}
-function horrorSequence(){
-  return new Promise(resolve=>{
-    const h=$('#horror'), cv=h.querySelector('canvas'), g=cv.getContext('2d'), text=h.querySelector('b'), hint=h.querySelector('small');
-    bgmDuck(); Snd.stopAll(); Snd.horror();
-    text.textContent=''; hint.classList.remove('on'); h.hidden=false;
-    void h.offsetWidth; text.textContent='消して';
-    const img=g.createImageData(cv.width,cv.height);
-    const noise=setInterval(()=>{
-      for(let i=0;i<img.data.length;i+=4){ const v=Math.random()*255; img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; }
-      g.putImageData(img,0,0);
-    },80);
-    let ready=false;
-    const t=setTimeout(()=>{ ready=true; hint.classList.add('on'); },3500);
-    h.onclick=()=>{
-      if(!ready) return;
-      clearInterval(noise); clearTimeout(t); h.onclick=null; h.hidden=true; Snd.stopAll(); resolve();
-    };
-  });
-}
-
-async function pull(){
-  if(busy || !viewer.hidden) return;
-  busy=true;
-  Snd.init();
-  if(window.Tear && !await Tear.run()){ busy=false; return; }
-  const c=draw(), isNew=acquire(c); state.count++; save();
-  const wasLocked = !makerShown;
-  startCharge();
-  if(c.fx==='fake'){ await wait(400); showBands(); await wait(1250); }
-  else if(c.fx==='horror'){ await wait(850); }
-  else if(c.fx==='god'){ await wait(880); }
-  else await wait(1130);
-
-  if(c.fx==='horror'){
-    await horrorSequence();
-    endCharge(); bgmResume();
-  }else{
-    if(c.fx==='god') await godSequence();
-    else flash();
-    endCharge();
-    openViewer(c,{pulled:true,isNew});
-    Snd.burst(); if(c.fx!=='god') setTimeout(()=>Snd.reveal(c),150);
-    if(burstColors(c).length) FX.explode(burstColors(c), c.rarity==='N'?35:c.rarity==='SR'?90:150);
-    if(c.fx==='god') FX.feathers();
-  }
-  refresh();
-  if(wasLocked && makerShown) toast('🎉 全19種コンプ！「カード作成」解放！',4500);
-  busy=false;
-}
-
-async function pullTen(){
-  if(busy) return;
-  busy=true; Snd.init();
-  $('#ten').hidden=true; FX.clear(); bgmResume();
-  if(window.Tear && !await Tear.run({label:'10連：'})){ busy=false; return; }
-  const wasLocked = !makerShown;
-  const results=Array.from({length:10},()=>{ const c=draw(); return {c,isNew:acquire(c)}; });
-  state.count+=10; save();
-  startCharge();
-  if(results.some(r=>r.c.fx==='fake')){ await wait(400); showBands(); await wait(1250); } else await wait(1130);
-  const hasGod=results.some(r=>r.c.fx==='god');
-  if(results.some(r=>r.c.fx==='horror')){ await horrorSequence(); if(!hasGod) bgmResume(); }
-  if(hasGod) await godSequence(); else flash();
-  endCharge();
-  const grid=$('#tenGrid'); grid.innerHTML='';
-  results.forEach(({c,isNew},i)=>{
-    const b=el('button','cell pop'); b.style.animationDelay=i*.08+'s'; b.append(makeCard(c));
-    if(isNew) b.append(el('span','tag','NEW'));
-    b.onclick=()=>view(c);
-    grid.append(b);
-  });
-  $('#ten').hidden=false; $('#ten .scroll').scrollTop=0; fitAll(grid);
-  Snd.burst();
-  const best=results.map(r=>r.c).sort((a,b)=>RANK[b.rarity]-RANK[a.rarity])[0];
-  if(!hasGod) setTimeout(()=>Snd.reveal(best),150);
-  FX.explode(['#ffd34d','#5ee8ff','#ff6bd0','#fff'],110);
-  if(hasGod) FX.feathers(35);
-  refresh();
-  if(wasLocked && makerShown) toast('🎉 全19種コンプ！「カード作成」解放！',4500);
-  busy=false;
-}
-/* 図鑑・10連からの再鑑賞 */
-function view(c){
-  Snd.tap();
-  if(c.fx==='god'||c.fx==='horror') bgmDuck();
-  openViewer(c);
-  if(c.style==='emperor') FX.feathers(30);
-}
-
-/* =========================================================
-   ホーム表示・図鑑・カードメーカー
-   ========================================================= */
-let makerShown=false, toastT=0;
-function toast(msg,ms=2500){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms); }
-function ask(msg,yes){
-  $('#dlgMsg').textContent=msg; $('#dialog').hidden=false;
-  $('#dlgYes').onclick=()=>{ $('#dialog').hidden=true; yes(); };
-  $('#dlgNo').onclick=()=>$('#dialog').hidden=true;
-}
-function refresh(){
-  const cards=allCards(), have=cards.filter(c=>state.owned[c.id]).length;
-  $('#dexNum').textContent=`${have}/${cards.length}`;
-  $('#countLbl').textContent=`累計 ${state.count} 回`;
-  makerShown=unlocked();
-  $('#makerBtn').hidden=$('#dexMaker').hidden=!makerShown;
-}
-function renderDex(){
-  const cards=allCards(), have=cards.filter(c=>state.owned[c.id]).length, pct=Math.floor(have/cards.length*100);
-  $('#dexRate').textContent=`コンプ率 ${pct}%（${have} / ${cards.length}）`;
-  $('#dexBar').style.width=pct+'%';
-  const grid=$('#dexGrid'); grid.innerHTML='';
-  cards.forEach(c=>{
-    if(state.owned[c.id]){
-      const b=el('button','cell'); b.append(makeCard(c), el('span','tag n','×'+state.owned[c.id])); b.onclick=()=>view(c); grid.append(b);
-    }else{
-      const d=el('div','locked'); d.append(el('span','','No.'+pad(noOf(c))), el('b','','？'), el('span','',c.rarity)); grid.append(d);
-    }
-  });
-  fitAll(grid);
-}
-const formCard = () => ({ id:'preview', no:20+state.custom.length, custom:true, text:$('#mText').value.trim()||'ここに名言', rarity:$('#mRarity').value, style:$('#mStyle').value, weight:Number($('#mWeight').value) });
-function renderPreview(){
-  const c=formCard(), box=$('#preview'); box.innerHTML='';
-  const card=makeCard(c); box.append(card); fit(card);
-  const total=allCards().reduce((s,x)=>s+x.weight,0)+c.weight;
-  $('#mWeightNum').textContent=c.weight; $('#mPct').textContent=`（排出率 約${(c.weight/total*100).toFixed(1)}%）`;
-}
-function renderMine(){
-  const list=$('#mList'); list.innerHTML='';
-  if(!state.custom.length) list.append(el('div','mine','まだありません'));
-  state.custom.forEach((c,i)=>{
-    const row=el('div','mine'), del=el('button','','削除');
-    row.append(el('span','',`No.${20+i} [${c.rarity}] ${c.text.replace(/\n/g,' ')}`), del);
-    del.onclick=()=>ask('このカードを削除しますか？',()=>{
-      state.custom=state.custom.filter(x=>x.id!==c.id); delete state.owned[c.id]; save(); refresh(); renderMine(); renderPreview(); renderDex();
-    });
-    list.append(row);
-  });
-}
-function openMaker(){ Snd.tap(); $('#dex').hidden=true; $('#maker').hidden=false; renderMine(); renderPreview(); }
-
-$('#mRarity').onchange=e=>{ $('#mStyle').value={UR:'gold',SR:'rainbow',N:'silver','N.K':'dasa'}[e.target.value]; renderPreview(); };
-['mText','mStyle','mWeight'].forEach(id=>$('#'+id).addEventListener('input',renderPreview));
-$('#mSave').onclick=()=>{
-  if(!$('#mText').value.trim()) return toast('名言を入力してください');
-  const c=formCard();
-  state.custom.push({id:state.nextId++, custom:true, text:c.text, rarity:c.rarity, style:c.style, weight:c.weight});
-  save(); refresh(); $('#mText').value=''; renderMine(); renderPreview(); Snd.reveal(c); toast('ガチャに追加しました！');
-};
-
-$('#pullBtn').onclick=pull;
-$('#pack').onclick=pull;
-$('#tenBtn').onclick=pullTen;
-$('#tenAgain').onclick=pullTen;
-$('#dexBtn').onclick=()=>{ Snd.tap(); $('#dex').hidden=false; renderDex(); };
-$('#makerBtn').onclick=openMaker;
-$('#dexMaker').onclick=openMaker;
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ Snd.tap(); $('#'+b.dataset.close).hidden=true; FX.clear(); bgmResume(); });
-$('#bgmSel').onchange=e=>{ state.bgm=Number(e.target.value)||0; save(); if(!state.muted) Snd.init(); setBgm(state.bgm,true); Snd.tap(); };
-$('#soundBtn').onclick=()=>{ state.muted=!state.muted; save(); if(!state.muted) Snd.init(); syncMute(); Snd.tap(); };
-$('#resetBtn').onclick=()=>ask('図鑑・累計回数・自作カードをすべて消します。元に戻せません。',()=>{
-  state={count:0,owned:{},custom:[],muted:state.muted,nextId:20,bgm:state.bgm}; save(); refresh(); renderDex(); toast('リセットしました');
-});
-
-/* ---------- 画像読み込み（無ければ代替デザイン） ---------- */
-function firstImage(list){
-  return list.reduce((p,url)=>p.then(found=>found || new Promise(res=>{
-    const i=new Image(); i.onload=()=>res(url); i.onerror=()=>res(null); i.src=encodeURI(url);
-  })), Promise.resolve(null)).then(u=>u&&encodeURI(u));
-}
-$('#halo').innerHTML=circleSVG('#ffe9a0');
-$('#packArt').innerHTML='<div class="cssPack"><span class="gem">💎</span><strong>LITERA</strong><small>名言収録パック</small></div>';
-/* JPEGは透過できないため、四隅が同じ色なら外周からつながる背景だけを透明にする。
-   切り抜きをやめたい場合は false にする */
-const AUTO_CUTOUT = true;
-function cutout(img){
-  const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
-  const w=Math.max(1,Math.round(img.naturalWidth*k)), h=Math.max(1,Math.round(img.naturalHeight*k));
-  const cv=el('canvas'); cv.width=w; cv.height=h;
-  const g=cv.getContext('2d'); g.drawImage(img,0,0,w,h);
-  const data=g.getImageData(0,0,w,h), d=data.data;
-  const corners=[0,w-1,(h-1)*w,h*w-1].map(p=>p*4);
-  if(corners.some(i=>d[i+3]<250)) return null;                       // 透過済みはそのまま使う
-  const bg=[0,1,2].map(n=>corners.reduce((s,i)=>s+d[i+n],0)/4);
-  const dist=i=>Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]));
-  if(corners.some(i=>dist(i)>24)) return null;                       // 背景が単色でない
-  const seen=new Uint8Array(w*h), stack=[];
-  const visit=p=>{ if(!seen[p] && dist(p*4)<=30){ seen[p]=1; stack.push(p); } };
-  for(let x=0;x<w;x++){ visit(x); visit((h-1)*w+x); }
-  for(let y=0;y<h;y++){ visit(y*w); visit(y*w+w-1); }
-  let removed=0, x0=w, y0=h, x1=0, y1=0;
-  while(stack.length){
-    const p=stack.pop(), x=p%w; d[p*4+3]=0; removed++;
-    if(x>0) visit(p-1); if(x<w-1) visit(p+1); if(p>=w) visit(p-w); if(p<w*(h-1)) visit(p+w);
-  }
-  if(removed>w*h*.85) return null;                                   // 消えすぎる場合は中止
-  for(let p=0;p<w*h;p++) if(!seen[p]){ const x=p%w, y=(p-x)/w; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
-  g.putImageData(data,0,0);
-  const out=el('canvas'); out.width=x1-x0+1; out.height=y1-y0+1;      // 余白を詰める
-  out.getContext('2d').drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
-  return out.toDataURL('image/png');
-}
-firstImage(ASSETS.pack).then(u=>{
-  if(!u) return;
-  const src=new Image();
-  src.onload=()=>{
-    let url=u;
-    if(AUTO_CUTOUT){ try{ url=cutout(src)||u; }catch(e){} }
-    const i=new Image(); i.src=url; i.alt='パック'; $('#packArt').replaceChildren(i);
-  };
-  src.src=u;
-});
-firstImage(ASSETS.bg).then(u=>{ if(u) $('#bg').style.backgroundImage=`url("${u}")`; });
-firstImage(ASSETS.card2).then(u=>card2Url=u);
-
-if(TEST){ const b=$('#testBadge'); b.hidden=false; b.textContent=`テスト中：No.${pad(TEST)}固定（保存なし）`; }
-syncMute(); refresh();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
