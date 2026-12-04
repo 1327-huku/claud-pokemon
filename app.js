@@ -31,7 +31,6 @@ const gachaPool = [
 const BGM_LIST = [
   'うどんスープジャズ.mp3',
   'うどんスープw.mp3',
-  'うどんスープ 2.mp3',
   '' // BGMなし
 ];
 
@@ -49,6 +48,14 @@ const TAP_SOUNDS = [
   '決定ボタンを押す35.mp3',
   '決定ボタンを押す41.mp3',
   '決定ボタンを押す44.mp3'
+];
+
+const ALL_SE_FILES = [
+  'レアアイテムゲット.mp3',
+  '不気味な出現③.mp3',
+  'Horror_Accent14-1.mp3',
+  ...IMPACT_SOUNDS,
+  ...TAP_SOUNDS
 ];
 
 const AURA = {
@@ -84,7 +91,6 @@ function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ toast('保存に失敗しました'); }
 }
 
-// 結合したカードリストを取得（オーバーライド適用）
 const allCards = () => {
   const defaults = gachaPool.map(c => Object.assign({}, c, state.overrides[c.id] || {}));
   const customs = state.custom.map((c,i) => ({...c, no:24+i, isCustom:true}));
@@ -109,26 +115,63 @@ function acquire(c){
 }
 
 /* =========================================================
-   サウンド（ファイル音源＋フォールバック合成音）
+   サウンド（iOS Safari事前アンロック＋ファイル音源）
    ========================================================= */
-const AudioCache = {};
+const AudioBank = {};
+let audioUnlocked = false;
+
+ALL_SE_FILES.forEach(name => {
+  const a = new Audio();
+  a.preload = 'auto';
+  a.src = encodeURI(name);
+  AudioBank[name] = a;
+});
+
+function unlockAllAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  ALL_SE_FILES.forEach(name => {
+    const a = AudioBank[name];
+    if (!a) return;
+    a.muted = true;
+    const p = a.play();
+    if (p && p.then) {
+      p.then(() => {
+        a.pause();
+        a.currentTime = 0;
+        a.muted = false;
+      }).catch(() => {
+        a.muted = false;
+      });
+    }
+  });
+}
+
 function playFile(url, vol=1.0) {
   if (state.muted || !url) return;
-  let au = AudioCache[url];
-  if (!au) { au = new Audio(encodeURI(url)); AudioCache[url] = au; }
-  const clone = au.cloneNode();
-  clone.volume = vol * 0.7; // SE全体のバランス調整
-  clone.play().catch(()=>{});
+  let a = AudioBank[url];
+  if (!a) {
+    a = new Audio(encodeURI(url));
+    AudioBank[url] = a;
+  }
+  try {
+    a.pause();
+    a.currentTime = 0;
+    a.muted = false;
+    a.volume = Math.min(1, vol * 0.75);
+    a.play().catch(()=>{});
+  } catch(e) {}
 }
 
 function tapSound() {
   const file = TAP_SOUNDS[Math.floor(Math.random() * TAP_SOUNDS.length)];
-  if (!state.muted) playFile(file, 0.4);
+  if (!state.muted) playFile(file, 0.45);
 }
 
 const Snd = {
   ctx:null, master:null, bus:null, verb:null,
   init(){
+    unlockAllAudio();
     if(!this.ctx){
       const AC = window.AudioContext||window.webkitAudioContext; if(!AC) return false;
       const c = this.ctx = new AC();
@@ -183,10 +226,8 @@ const Snd = {
   burst(){ this.noise({dur:.8,vol:.5,f:6000,to:200,type:'lowpass',rev:true}); this.tone(160,{dur:.7,vol:.7,to:30}); },
   reveal(c){
     if (c.rarity === 'UR' || c.rarity === 'SR') {
-      playFile('レアアイテムゲット.mp3', 0.8);
+      playFile('レアアイテムゲット.mp3', 0.85);
     }
-    
-    // スタイル別の効果音（合成音と併用）
     if(c.style==='dasa') return this.schoolBell();
     if(c.style==='taunt') return [440,415,392,330].forEach((f,i)=>this.tone(f,{at:i*.17,dur:i===3?.7:.16,vol:.2,type:'square',lp:1500,to:i===3?260:0}));
     if(c.style==='psycho'){ [110,117,156].forEach(f=>this.tone(f,{dur:2,vol:.18,type:'sawtooth',lp:900,rev:true})); return this.tone(1760,{dur:1.4,vol:.08,to:1650,rev:true}); }
@@ -203,14 +244,14 @@ const Snd = {
   thunder(){ 
     this.noise({dur:.18,vol:.8,f:2500,type:'highpass'}); 
     this.noise({at:.05,dur:1.4,vol:.6,f:900,to:60,type:'lowpass',rev:true}); 
-    playFile(IMPACT_SOUNDS[1], 1.0); // Heavy impact
+    playFile(IMPACT_SOUNDS[1], 1.0);
   },
   gan(){
     for(let i=0;i<4;i++){ const at=i*.2;
       this.tone(98,{at,dur:.2,vol:.55,type:'square',to:45,lp:900});
       this.tone(740,{at,dur:.16,vol:.12,type:'square'}); this.tone(1047,{at,dur:.16,vol:.09,type:'sawtooth'});
       this.noise({at,dur:.12,vol:.4,f:3200}); 
-      setTimeout(() => playFile(IMPACT_SOUNDS[0], 0.7), at * 1000); // Light impact
+      setTimeout(() => playFile(IMPACT_SOUNDS[i % 2 === 0 ? 0 : 2], 0.75), at * 1000);
     }
   },
   horror(){
@@ -218,8 +259,8 @@ const Snd = {
     this.noise({dur:6,vol:.09,f:3500,q:.5,att:.05});
     for(let i=0;i<5;i++){ this.tone(70,{at:1+i*1.15,dur:.25,vol:.6,to:35}); this.tone(60,{at:1.25+i*1.15,dur:.25,vol:.4,to:30}); }
     this.tone(1244,{at:2.5,dur:3.5,vol:.045,att:2,rev:true}); this.tone(1318,{at:2.5,dur:3.5,vol:.045,att:2,rev:true});
-    playFile('不気味な出現③.mp3', 0.8);
-    playFile('Horror_Accent14-1.mp3', 1.0);
+    playFile('不気味な出現③.mp3', 0.85);
+    setTimeout(() => playFile('Horror_Accent14-1.mp3', 1.0), 400);
   }
 };
 
@@ -230,13 +271,10 @@ let bgmHold=false, bgmTimer=0;
 function setBgm(idx, autoplay=false){
   const name = BGM_LIST[idx];
   bgm.pause(); bgm.currentTime = 0;
-  
   if (!name) {
-    // BGMなし
     bgm.removeAttribute('src');
     return;
   }
-  
   bgm.src = encodeURI(name);
   bgm.volume = .4;
   if(autoplay) bgmPlay();
@@ -244,18 +282,18 @@ function setBgm(idx, autoplay=false){
 setBgm(state.bgm, false);
 
 function bgmPlay(){
-  if(bgmHold||state.muted||document.hidden||!bgm.src) return;
+  if(bgmHold||state.muted||document.hidden||!bgm.getAttribute('src')) return;
   clearInterval(bgmTimer); bgm.volume=.4;
   if(bgm.paused) bgm.play().catch(()=>{});
 }
 function bgmDuck(){
   bgmHold=true; clearInterval(bgmTimer);
-  if(!bgm.src) return;
+  if(!bgm.getAttribute('src')) return;
   bgmTimer=setInterval(()=>{ const v=bgm.volume-.07; if(v<=.02||bgm.volume===1){ clearInterval(bgmTimer); bgm.pause(); } else bgm.volume=v; },40);
   setTimeout(()=>{ if(bgmHold){ clearInterval(bgmTimer); bgm.pause(); } },320);
 }
 function bgmResume(){ if(bgmHold){ bgmHold=false; bgmPlay(); } }
-['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ if(!state.muted) Snd.init(); bgmPlay(); },{passive:true}));
+['touchstart','pointerdown','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ unlockAllAudio(); if(!state.muted) Snd.init(); bgmPlay(); },{passive:true}));
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){ bgm.pause(); if(Snd.ctx) Snd.ctx.suspend(); }
   else { if(Snd.ctx) Snd.ctx.resume().catch(()=>{}); bgmPlay(); }
@@ -344,24 +382,19 @@ function makeCard(c){
   const root=el('div','card s-'+c.style+(['rainbow','gold','emperor','psycho'].includes(c.style)?' has-shine':''));
   const face=el('div','face'), inner=el('div','inner'); face.append(inner); root.append(face);
   const dasa=c.style==='dasa';
-  
-  // 写真表示モード判定
   const mode = c.photoMode || (c.image && c.photo ? 'image' : 'text');
   
   if(mode === 'image' && c.photo){
-    // 写真フル表示
     const back=el('img','art art-back'), art=el('img','art'); 
     back.src=art.src=c.photo; back.alt=''; art.alt='カード画像';
     inner.append(back,art);
   } else {
-    // 文字表示あり（通常 or 写真重ね）
     if(c.photo && mode === 'overlay'){
       root.classList.add('has-photo');
       const back=el('img','art art-back'), art=el('img','art'); 
       back.src=art.src=c.photo; back.alt=''; art.alt='';
       inner.append(back, art, el('div', 'photo-dim'));
     }
-  
     if(!dasa){
       const head=el('div','head'); head.append(el('span','rar',c.rarity), el('span','','No.'+pad(c.no || c.id))); inner.append(head);
     }
@@ -374,19 +407,14 @@ function makeCard(c){
       for(let i=0;i<16;i++){ const q=el('span','qm',i%3?'？':'?'); q.style.cssText=`left:${(i%4)*25+(i%8>3?9:1)}%;top:${Math.floor(i/4)*24+4}%;font-size:${9+(i*7)%12}cqw;rotate:${(i*47)%60-30}deg`; inner.append(q); }
     }
     const body=el('div','body'), q=el('div','quote');
-    
-    // 名言テキストのレンダリング
     c.text.split('\n').forEach((line,i)=>{ 
       if(i) q.append('\n'); 
       line.split('|').forEach(part=>q.append(el('span','',part))); 
     });
-    
     body.append(q); inner.append(body);
-    
     if(dasa) inner.append(el('div','nk',c.rarity));
     else { const foot=el('div','foot'); foot.append(el('span','','LITERA'), el('span','',c.isCustom?'ORIGINAL':'MEIGEN PACK')); inner.append(foot); }
   }
-  
   root.append(el('div','shine'), el('div','glare'));
   return root;
 }
@@ -396,11 +424,9 @@ function fit(root){
   const body=q.parentElement, w=root.clientWidth; if(!w) return;
   const lines = q.textContent.split('\n');
   const longest=Math.max(...lines.map(l=>[...l].length));
-  
   const max=w*(q.textContent.length<=5?.27:longest<=5?.19:.135);
   const ok=()=>q.scrollWidth<=body.clientWidth+1 && q.scrollHeight<=body.clientHeight*.96;
   const search=()=>{ let lo=1,hi=max; for(let i=0;i<12;i++){ const m=(lo+hi)/2; q.style.fontSize=m+'px'; ok()?lo=m:hi=m; } q.style.fontSize=lo+'px'; return lo; };
-  
   q.style.whiteSpace='pre'; q.querySelectorAll('span').forEach(s=>s.style.display='inline');
   if(search() >= w*.088) return; 
   q.style.whiteSpace='pre-wrap'; q.querySelectorAll('span').forEach(s=>s.style.display='inline-block');
@@ -470,16 +496,13 @@ function openViewer(c,{pulled=false,isNew=false}={}){
   if(isNew) em.append(el('span','new','NEW!'));
   const card=makeCard(c); tilt.innerHTML=''; tilt.append(card);
   const btns=$('#vBtns'); btns.innerHTML='';
-  
   const back=el('button','glass',pulled?'ホームへ':'閉じる'); 
   back.onclick=closeViewer; btns.append(back);
-  
   if(pulled){ 
     const again=el('button','cta','もう1回引く'); 
     again.onclick=()=>{ closeViewer(); pull(); }; 
     btns.append(again); 
   }
-  
   viewer.hidden=false; openedAt=performance.now(); tgt=null; drag=false;
   fit(card);
   const en=$('#enter'); en.style.animation='none'; void en.offsetWidth; en.style.animation='';
@@ -565,8 +588,8 @@ function horrorSequence(){
 async function pull(){
   if(busy || !viewer.hidden) return;
   busy=true;
-  tapSound();
   Snd.init();
+  tapSound();
   if(window.Tear && !await Tear.run()){ busy=false; return; }
   
   const c=draw(), isNew=acquire(c); state.count++; save();
@@ -599,7 +622,7 @@ async function pull(){
 
 async function pullTen(){
   if(busy) return;
-  busy=true; tapSound(); Snd.init();
+  busy=true; Snd.init(); tapSound();
   $('#ten').hidden=true; FX.clear(); bgmResume();
   
   if(window.Tear && !await Tear.run({label:'10連：'})){ busy=false; return; }
@@ -679,7 +702,7 @@ function renderDex(){
 
 /* ---------- カードエディター ---------- */
 let currentEditId = 'new';
-let photoDataUrl = null; // 現在選択中の写真データ
+let photoDataUrl = null;
 
 function initMaker() {
   currentEditId = 'new';
@@ -713,12 +736,10 @@ function loadCardToMaker(c) {
     $('#mPhotoClear').hidden = true;
     $('#mPhotoMode').value = 'text';
   }
-  
-  $('#mResetCard').hidden = c.isCustom; // デフォルトカードの場合のみリセットボタン表示
+  $('#mResetCard').hidden = c.isCustom;
   renderPreview();
 }
 
-// フォーム状態からカードオブジェクトを生成
 const formCard = () => {
   const isNew = currentEditId === 'new';
   const no = isNew ? 24 + state.custom.length : allCards().find(c=>c.id===currentEditId)?.no;
@@ -751,16 +772,13 @@ function renderPreview(){
 function renderMine(){
   const list=$('#mList'); list.innerHTML='';
   const cards = allCards();
-  
   $('#mTarget').innerHTML = '<option value="new">✨ 新しいカードを作成</option>';
   
   cards.forEach(c => {
-    // セレクトボックスへの追加
     const opt = el('option', '', `No.${pad(c.no||c.id)} ${c.isCustom?'[自作]':'[デフォルト]'} ${c.text.split('\n')[0].substring(0,10)}`);
     opt.value = c.id;
     $('#mTarget').append(opt);
     
-    // リストへの追加
     const row=el('div','mine');
     row.append(el('span','',`No.${pad(c.no||c.id)} [${c.rarity}] ${c.text.replace(/\n/g,' ')} （確率: ${c.weight}）`));
     
@@ -778,11 +796,9 @@ function renderMine(){
       });
       btns.append(delBtn);
     }
-    
     row.append(btns);
     list.append(row);
   });
-  
   $('#mTarget').value = currentEditId;
 }
 
@@ -800,7 +816,6 @@ $('#mRarity').onchange = e => {
 };
 ['mText','mStyle','mWeight','mPhotoMode'].forEach(id => $('#'+id).addEventListener('input', renderPreview));
 
-// 画像アップロード処理（リサイズ＆圧縮）
 $('#mPhoto').onchange = e => {
   const file = e.target.files[0];
   if(!file) return;
@@ -842,12 +857,10 @@ $('#mSave').onclick = () => {
   const c = formCard();
   
   if (currentEditId === 'new') {
-    // 新規作成
     c.id = state.nextId++;
     state.custom.push(c);
     toast('ガチャに新しいカードを追加しました！');
   } else {
-    // 既存カードの上書き編集
     const isCustom = state.custom.find(x => x.id === currentEditId);
     if (isCustom) {
       const idx = state.custom.findIndex(x => x.id === currentEditId);
@@ -860,9 +873,8 @@ $('#mSave').onclick = () => {
     }
     toast('カードの内容を更新しました！');
   }
-  
   save(); refresh(); renderMine(); renderPreview();
-  if(c.weight > 0) Snd.reveal(c); // レアリティに応じた音を鳴らす
+  if(c.weight > 0) Snd.reveal(c);
 };
 
 $('#mResetCard').onclick = () => {
@@ -912,7 +924,7 @@ $('#resetBtn').onclick=()=>ask('図鑑・累計回数・編集データ・自作
   save(); refresh(); renderDex(); toast('リセットしました');
 });
 
-/* ---------- 初期化 ---------- */
+/* ---------- 初期化（画像の自動フォールバック検出） ---------- */
 const AUTO_CUTOUT = true;
 function cutout(img){
   const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
@@ -942,23 +954,39 @@ function cutout(img){
   return out.toDataURL('image/png');
 }
 
-// パック画像のロード
-const packImg = new Image();
-packImg.onload = () => {
-  let url = packImg.src;
-  if(AUTO_CUTOUT){ try{ url=cutout(packImg)||url; }catch(e){} }
-  const i = new Image(); i.src = url; i.alt = 'パック'; 
-  $('#packArt').replaceChildren(i);
-};
-packImg.onerror = () => {
-  $('#packArt').innerHTML='<div class="cssPack"><span class="gem">💎</span><strong>LITERA</strong><small>名言収録パック</small></div>';
-};
-packImg.src = encodeURI('被写体.png'); // または一番最初にアップした画像名
+function loadFirstAvailable(candidates, onSuccess, onFail) {
+  let idx = 0;
+  function tryNext() {
+    if (idx >= candidates.length) { if (onFail) onFail(); return; }
+    const img = new Image();
+    img.onload = () => onSuccess(img);
+    img.onerror = () => { idx++; tryNext(); };
+    img.src = encodeURI(candidates[idx]);
+  }
+  tryNext();
+}
+
+// パック画像のロード（HEIF画像.jpeg を最優先、旧ファイル名にも対応）
+loadFirstAvailable(
+  ['HEIF画像.jpeg', 'IMG_4887.jpeg', '被写体.png'],
+  (packImg) => {
+    let url = packImg.src;
+    if(AUTO_CUTOUT){ try{ url=cutout(packImg)||url; }catch(e){} }
+    const i = new Image(); i.src = url; i.alt = 'パック'; 
+    $('#packArt').replaceChildren(i);
+  },
+  () => {
+    $('#packArt').innerHTML='<div class="cssPack"><span class="gem">💎</span><strong>LITERA</strong><small>名言収録パック</small></div>';
+  }
+);
 
 // 背景画像のロード
-const bgImg = new Image();
-bgImg.onload = () => $('#bg').style.backgroundImage = `url("${bgImg.src}")`;
-bgImg.src = encodeURI('D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png');
+loadFirstAvailable(
+  ['D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png', 'IMG_4887.jpeg'],
+  (bgImg) => {
+    $('#bg').style.backgroundImage = `url("${bgImg.src}")`;
+  }
+);
 
 if(TEST){ const b=$('#testBadge'); b.hidden=false; b.textContent=`テスト中：No.${pad(TEST)}固定（保存なし）`; }
 syncMute(); refresh();
@@ -966,12 +994,9 @@ syncMute(); refresh();
 /* ---------- PWA・オフライン対応 ---------- */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
   });
-  
-  if (!navigator.onLine) {
-    $('#offlineBadge').hidden = false;
-  }
+  if (!navigator.onLine) $('#offlineBadge').hidden = false;
   window.addEventListener('offline', () => $('#offlineBadge').hidden = false);
   window.addEventListener('online', () => $('#offlineBadge').hidden = true);
 }
