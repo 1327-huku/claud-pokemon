@@ -70,6 +70,17 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const rand = (a,b) => a + Math.random()*(b-a);
 
+/* ファイル名候補（NFC / NFD / GitHub rawフォールバック） */
+function fileCandidates(name) {
+  const nfc = name.normalize('NFC');
+  const nfd = name.normalize('NFD');
+  const list = [encodeURI(nfc)];
+  if (nfd !== nfc) list.push(encodeURI(nfd));
+  list.push('https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/' + encodeURI(nfc));
+  if (nfd !== nfc) list.push('https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/' + encodeURI(nfd));
+  return list;
+}
+
 /* ---------- セーブ・ステート管理 ---------- */
 const KEY = 'literaGacha.v2';
 const TEST = Number(new URLSearchParams(location.search).get('test')) || 0;
@@ -115,195 +126,244 @@ function acquire(c){
 }
 
 /* =========================================================
-   サウンド（iOS Safari事前アンロック＋ファイル音源）
+   サウンド（Web Audio API AudioBuffer による実MP3再生）
    ========================================================= */
-const AudioBank = {};
-let audioUnlocked = false;
-
-ALL_SE_FILES.forEach(name => {
-  const a = new Audio();
-  a.preload = 'auto';
-  a.src = encodeURI(name);
-  AudioBank[name] = a;
-});
-
-function unlockAllAudio() {
-  if (audioUnlocked) return;
-  audioUnlocked = true;
-  ALL_SE_FILES.forEach(name => {
-    const a = AudioBank[name];
-    if (!a) return;
-    a.muted = true;
-    const p = a.play();
-    if (p && p.then) {
-      p.then(() => {
-        a.pause();
-        a.currentTime = 0;
-        a.muted = false;
-      }).catch(() => {
-        a.muted = false;
-      });
-    }
-  });
-}
-
-function playFile(url, vol=1.0) {
-  if (state.muted || !url) return;
-  let a = AudioBank[url];
-  if (!a) {
-    a = new Audio(encodeURI(url));
-    AudioBank[url] = a;
-  }
-  try {
-    a.pause();
-    a.currentTime = 0;
-    a.muted = false;
-    a.volume = Math.min(1, vol * 0.75);
-    a.play().catch(()=>{});
-  } catch(e) {}
-}
-
-function tapSound() {
-  const file = TAP_SOUNDS[Math.floor(Math.random() * TAP_SOUNDS.length)];
-  if (!state.muted) playFile(file, 0.45);
-}
-
 const Snd = {
-  ctx:null, master:null, bus:null, verb:null,
-  init(){
-    unlockAllAudio();
-    if(!this.ctx){
-      const AC = window.AudioContext||window.webkitAudioContext; if(!AC) return false;
+  ctx: null,
+  master: null,
+  buffers: {},
+  loading: {},
+  activeNodes: [],
+
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
       const c = this.ctx = new AC();
-      const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
-      this.master = c.createGain(); this.master.gain.value = state.muted?0:.55; this.master.connect(comp);
-      const len=c.sampleRate*2.4, ir=c.createBuffer(2,len,c.sampleRate);
-      for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
-      this.ir=ir;
-      const nb=this.nbuf=c.createBuffer(1,c.sampleRate*2,c.sampleRate), d=nb.getChannelData(0);
-      for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-      this.newBus();
+      this.master = c.createGain();
+      this.master.gain.value = state.muted ? 0 : 0.85;
+      this.master.connect(c.destination);
+      // iOS Safariのサイレントスイッチ・ロック解除用無音バッファ再生
+      try {
+        const silent = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = silent;
+        src.connect(c.destination);
+        src.start(0);
+      } catch (e) {}
+      this.preloadAll();
     }
-    if(this.ctx.state!=='running') this.ctx.resume().catch(()=>{});
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+    }
     return true;
   },
-  newBus(){
-    const c=this.ctx;
-    this.bus=c.createGain(); this.bus.connect(this.master);
-    this.verb=c.createConvolver(); this.verb.buffer=this.ir;
-    const wet=c.createGain(); wet.gain.value=.35; this.verb.connect(wet); wet.connect(this.bus);
+
+  async loadBuffer(name) {
+    if (this.buffers[name]) return this.buffers[name];
+    if (this.loading[name]) return this.loading[name];
+    if (!this.ctx) this.init();
+
+    this.loading[name] = (async () => {
+      const urls = fileCandidates(name);
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const arr = await res.arrayBuffer();
+          const buf = await this.ctx.decodeAudioData(arr);
+          this.buffers[name] = buf;
+          return buf;
+        } catch (e) {}
+      }
+      return null;
+    })();
+    return this.loading[name];
   },
-  stopAll(){
-    if(!this.ctx) return;
-    const old=this.bus; old.gain.setTargetAtTime(0,this.ctx.currentTime,.02);
-    setTimeout(()=>old.disconnect(),150); this.newBus();
+
+  preloadAll() {
+    ALL_SE_FILES.forEach(name => this.loadBuffer(name));
   },
-  env(t,dur,vol,att,rev){
-    const g=this.ctx.createGain();
-    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-    g.connect(this.bus); if(rev) g.connect(this.verb); return g;
-  },
-  tone(f,{at=0,dur=.3,vol=.3,type='sine',to=0,att=.01,rev=false,lp=0,detune=0}={}){
-    if(!this.init()) return;
-    const c=this.ctx,t=c.currentTime+at,o=c.createOscillator();
-    o.type=type; o.detune.value=detune; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
-    let n=o; if(lp){ const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=lp; o.connect(fl); n=fl; }
-    n.connect(this.env(t,dur,vol,att,rev)); o.start(t); o.stop(t+dur+.05);
-  },
-  noise({at=0,dur=.4,vol=.3,f=1000,to=0,type='bandpass',q=1,att=.005,rev=false}={}){
-    if(!this.init()) return;
-    const c=this.ctx,t=c.currentTime+at,s=c.createBufferSource(),fl=c.createBiquadFilter();
-    s.buffer=this.nbuf; s.loop=true; fl.type=type; fl.Q.value=q; fl.frequency.setValueAtTime(f,t); if(to) fl.frequency.exponentialRampToValueAtTime(to,t+dur);
-    s.connect(fl); fl.connect(this.env(t,dur,vol,att,rev)); s.start(t); s.stop(t+dur+.05);
-  },
-  charge(){
-    this.tone(110,{dur:1.15,vol:.22,type:'sawtooth',to:1320,att:1,lp:3000});
-    this.tone(220,{dur:1.15,vol:.14,type:'square',to:1760,att:1,lp:2400});
-    this.noise({dur:1.15,vol:.28,f:300,to:9000,att:1.05});
-    [523,659,784,1047].forEach((f,i)=>this.tone(f,{at:i*.24,dur:.22,vol:.18,type:'triangle',rev:true}));
-    this.tone(120,{dur:.5,vol:.6,to:35});
-  },
-  burst(){ this.noise({dur:.8,vol:.5,f:6000,to:200,type:'lowpass',rev:true}); this.tone(160,{dur:.7,vol:.7,to:30}); },
-  reveal(c){
-    if (c.rarity === 'UR' || c.rarity === 'SR') {
-      playFile('レアアイテムゲット.mp3', 0.85);
+
+  async play(name, { vol = 1.0, rate = 1.0, delay = 0, track = true } = {}) {
+    if (state.muted || !name) return;
+    if (!this.init()) return;
+    if (this.ctx.state !== 'running') {
+      await this.ctx.resume().catch(() => {});
     }
-    if(c.style==='dasa') return this.schoolBell();
-    if(c.style==='taunt') return [440,415,392,330].forEach((f,i)=>this.tone(f,{at:i*.17,dur:i===3?.7:.16,vol:.2,type:'square',lp:1500,to:i===3?260:0}));
-    if(c.style==='psycho'){ [110,117,156].forEach(f=>this.tone(f,{dur:2,vol:.18,type:'sawtooth',lp:900,rev:true})); return this.tone(1760,{dur:1.4,vol:.08,to:1650,rev:true}); }
-    if(c.rarity==='N') return [784,1047].forEach((f,i)=>this.tone(f,{at:i*.09,dur:.4,vol:.18,rev:true}));
-  },
-  schoolBell(){
-    [659,523,587,392, 392,587,659,523].forEach((f,i)=>this.tone(f,{at:i*.42+(i>3?.3:0),dur:.8,vol:.17,type:'triangle',detune:rand(-18,18)}));
-  },
-  fanfare(){
-    const chord=(notes,at,dur)=>notes.forEach(f=>[1,2,3,4].forEach((h,i)=>this.tone(f*h,{at,dur,vol:[.075,.04,.022,.016][i],type:i?'sine':'sawtooth',lp:i?0:1600,att:.07,rev:true,detune:rand(-4,4)})));
-    chord([130.8,196,261.6,329.6],0,1.1); chord([174.6,220,349.2,440],.9,1); chord([196,293.7,392,493.9],1.7,.9); chord([65.4,130.8,261.6,329.6,392,523.3],2.45,2.8);
-    [0,.9,1.7,2.45,3.1].forEach(at=>[1,2.01,2.76,5.4,8.9].forEach((r,i)=>this.tone(523*r,{at,dur:2.4/(1+i*.5),vol:.14/(i+1),rev:true})));
-  },
-  thunder(){ 
-    this.noise({dur:.18,vol:.8,f:2500,type:'highpass'}); 
-    this.noise({at:.05,dur:1.4,vol:.6,f:900,to:60,type:'lowpass',rev:true}); 
-    playFile(IMPACT_SOUNDS[1], 1.0);
-  },
-  gan(){
-    for(let i=0;i<4;i++){ const at=i*.2;
-      this.tone(98,{at,dur:.2,vol:.55,type:'square',to:45,lp:900});
-      this.tone(740,{at,dur:.16,vol:.12,type:'square'}); this.tone(1047,{at,dur:.16,vol:.09,type:'sawtooth'});
-      this.noise({at,dur:.12,vol:.4,f:3200}); 
-      setTimeout(() => playFile(IMPACT_SOUNDS[i % 2 === 0 ? 0 : 2], 0.75), at * 1000);
+    const buf = await this.loadBuffer(name);
+    if (!buf || state.muted) return;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = Math.min(1.5, Math.max(0, vol));
+
+    src.connect(gain);
+    gain.connect(this.master);
+
+    const startAt = this.ctx.currentTime + delay;
+    src.start(startAt);
+
+    if (track) {
+      this.activeNodes.push(src);
+      src.onended = () => {
+        this.activeNodes = this.activeNodes.filter(n => n !== src);
+      };
     }
   },
-  horror(){
-    [38,40.3,57].forEach(f=>this.tone(f,{dur:7,vol:.4,type:'sawtooth',lp:220,att:.8}));
-    this.noise({dur:6,vol:.09,f:3500,q:.5,att:.05});
-    for(let i=0;i<5;i++){ this.tone(70,{at:1+i*1.15,dur:.25,vol:.6,to:35}); this.tone(60,{at:1.25+i*1.15,dur:.25,vol:.4,to:30}); }
-    this.tone(1244,{at:2.5,dur:3.5,vol:.045,att:2,rev:true}); this.tone(1318,{at:2.5,dur:3.5,vol:.045,att:2,rev:true});
-    playFile('不気味な出現③.mp3', 0.85);
-    setTimeout(() => playFile('Horror_Accent14-1.mp3', 1.0), 400);
+
+  stopAll() {
+    this.activeNodes.forEach(src => {
+      try { src.stop(); } catch (e) {}
+    });
+    this.activeNodes = [];
+  },
+
+  tap() {
+    const file = TAP_SOUNDS[Math.floor(Math.random() * TAP_SOUNDS.length)];
+    this.play(file, { vol: 0.7, track: false });
+  },
+
+  charge() {
+    this.play(IMPACT_SOUNDS[0], { vol: 0.75 });
+    this.play(IMPACT_SOUNDS[2], { vol: 0.85, delay: 0.45 });
+  },
+
+  burst() {
+    this.play(IMPACT_SOUNDS[1], { vol: 1.0 });
+  },
+
+  reveal(c) {
+    if (c.rarity === 'UR' || c.style === 'emperor' || c.style === 'gold' || c.style === 'psycho') {
+      this.play('レアアイテムゲット.mp3', { vol: 1.0 });
+    } else if (c.rarity === 'SR' || c.style === 'rainbow') {
+      this.play('レアアイテムゲット.mp3', { vol: 0.85, rate: 1.06 });
+    } else if (c.style === 'dasa') {
+      this.play(IMPACT_SOUNDS[0], { vol: 0.7, rate: 0.75 });
+    } else if (c.style === 'taunt') {
+      this.play('決定ボタンを押す44.mp3', { vol: 0.85, rate: 0.85 });
+    } else {
+      this.play('決定ボタンを押す35.mp3', { vol: 0.85 });
+    }
+  },
+
+  thunder() {
+    this.play(IMPACT_SOUNDS[3], { vol: 1.1 });
+  },
+
+  fanfare() {
+    this.play('レアアイテムゲット.mp3', { vol: 1.0, delay: 0.25 });
+  },
+
+  gan() {
+    [0, 0.22, 0.44, 0.66].forEach((at, i) => {
+      this.play(IMPACT_SOUNDS[i % 2 === 0 ? 1 : 3], { vol: 0.9, delay: at });
+    });
+  },
+
+  horror() {
+    this.play('不気味な出現③.mp3', { vol: 1.0 });
+    this.play('Horror_Accent14-1.mp3', { vol: 1.0, delay: 0.45 });
   }
 };
 
+function tapSound() {
+  Snd.tap();
+}
+
 /* ---------- BGM ---------- */
 const bgm = $('#bgm-player');
-let bgmHold=false, bgmTimer=0;
+let bgmHold = false;
+let bgmCandidates = [];
+let bgmCandIdx = 0;
 
-function setBgm(idx, autoplay=false){
+bgm.addEventListener('error', () => {
+  if (bgmCandIdx + 1 < bgmCandidates.length) {
+    bgmCandIdx++;
+    bgm.src = bgmCandidates[bgmCandIdx];
+    bgm.load();
+    if (!state.muted && !bgmHold) {
+      bgm.play().catch(() => {});
+    }
+  }
+});
+
+function setBgm(idx, autoplay = false) {
   const name = BGM_LIST[idx];
-  bgm.pause(); bgm.currentTime = 0;
+  bgm.pause();
+  bgm.currentTime = 0;
   if (!name) {
+    bgmCandidates = [];
     bgm.removeAttribute('src');
     return;
   }
-  bgm.src = encodeURI(name);
-  bgm.volume = .4;
-  if(autoplay) bgmPlay();
+  bgmCandidates = fileCandidates(name);
+  bgmCandIdx = 0;
+  bgm.src = bgmCandidates[0];
+  bgm.volume = 0.45;
+  bgm.load();
+  if (autoplay) bgmPlay();
 }
 setBgm(state.bgm, false);
 
-function bgmPlay(){
-  if(bgmHold||state.muted||document.hidden||!bgm.getAttribute('src')) return;
-  clearInterval(bgmTimer); bgm.volume=.4;
-  if(bgm.paused) bgm.play().catch(()=>{});
+function bgmPlay() {
+  if (bgmHold || state.muted || document.hidden || !bgm.getAttribute('src')) return;
+  bgm.muted = false;
+  bgm.volume = 0.45;
+  if (bgm.paused) {
+    const p = bgm.play();
+    if (p && p.catch) p.catch(() => {});
+  }
 }
-function bgmDuck(){
-  bgmHold=true; clearInterval(bgmTimer);
-  if(!bgm.getAttribute('src')) return;
-  bgmTimer=setInterval(()=>{ const v=bgm.volume-.07; if(v<=.02||bgm.volume===1){ clearInterval(bgmTimer); bgm.pause(); } else bgm.volume=v; },40);
-  setTimeout(()=>{ if(bgmHold){ clearInterval(bgmTimer); bgm.pause(); } },320);
+
+function bgmDuck() {
+  bgmHold = true;
+  if (!bgm.paused) bgm.pause();
 }
-function bgmResume(){ if(bgmHold){ bgmHold=false; bgmPlay(); } }
-['touchstart','pointerdown','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ unlockAllAudio(); if(!state.muted) Snd.init(); bgmPlay(); },{passive:true}));
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){ bgm.pause(); if(Snd.ctx) Snd.ctx.suspend(); }
-  else { if(Snd.ctx) Snd.ctx.resume().catch(()=>{}); bgmPlay(); }
+
+function bgmResume() {
+  if (bgmHold) {
+    bgmHold = false;
+    bgmPlay();
+  }
+}
+
+function unlockAudioOnGesture() {
+  Snd.init();
+  if (!state.muted) {
+    bgmPlay();
+  }
+}
+
+['touchstart', 'pointerdown', 'click', 'keydown'].forEach(ev => {
+  document.addEventListener(ev, unlockAudioOnGesture, { passive: true });
 });
-function syncMute(){
-  $('#soundBtn').textContent = state.muted?'🔇':'🔊';
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    bgm.pause();
+    if (Snd.ctx) Snd.ctx.suspend().catch(() => {});
+  } else {
+    if (Snd.ctx) Snd.ctx.resume().catch(() => {});
+    bgmPlay();
+  }
+});
+
+function syncMute() {
+  $('#soundBtn').textContent = state.muted ? '🔇' : '🔊';
   $('#bgmSel').value = String(state.bgm);
   bgm.muted = state.muted;
-  if(Snd.master) Snd.master.gain.value = state.muted?0:.55;
-  if(state.muted) bgm.pause(); else bgmPlay();
+  if (Snd.master) Snd.master.gain.value = state.muted ? 0 : 0.85;
+  if (state.muted) {
+    bgm.pause();
+    Snd.stopAll();
+  } else {
+    Snd.init();
+    bgmPlay();
+  }
 }
 
 /* =========================================================
@@ -906,7 +966,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
 $('#bgmSel').onchange=e=>{ 
   state.bgm=Number(e.target.value)||0; 
   save(); 
-  if(!state.muted) Snd.init(); 
+  Snd.init(); 
   setBgm(state.bgm, true); 
   tapSound(); 
 };
@@ -914,9 +974,8 @@ $('#bgmSel').onchange=e=>{
 $('#soundBtn').onclick=()=>{ 
   state.muted=!state.muted; 
   save(); 
-  if(!state.muted) Snd.init(); 
   syncMute(); 
-  tapSound(); 
+  if(!state.muted) tapSound(); 
 };
 
 $('#resetBtn').onclick=()=>ask('図鑑・累計回数・編集データ・自作カードをすべて消します。元に戻せません。',()=>{
@@ -954,19 +1013,21 @@ function cutout(img){
   return out.toDataURL('image/png');
 }
 
-function loadFirstAvailable(candidates, onSuccess, onFail) {
+function loadFirstAvailable(names, onSuccess, onFail) {
+  const candidates = names.flatMap(n => fileCandidates(n));
   let idx = 0;
   function tryNext() {
     if (idx >= candidates.length) { if (onFail) onFail(); return; }
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => onSuccess(img);
     img.onerror = () => { idx++; tryNext(); };
-    img.src = encodeURI(candidates[idx]);
+    img.src = candidates[idx];
   }
   tryNext();
 }
 
-// パック画像のロード（HEIF画像.jpeg を最優先、旧ファイル名にも対応）
+// パック画像のロード（HEIF画像.jpeg を最優先）
 loadFirstAvailable(
   ['HEIF画像.jpeg', 'IMG_4887.jpeg', '被写体.png'],
   (packImg) => {
@@ -994,7 +1055,7 @@ syncMute(); refresh();
 /* ---------- PWA・オフライン対応 ---------- */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    navigator.serviceWorker.register('./sw.js').then(reg => reg.update()).catch(()=>{});
   });
   if (!navigator.onLine) $('#offlineBadge').hidden = false;
   window.addEventListener('offline', () => $('#offlineBadge').hidden = false);
