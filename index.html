@@ -164,8 +164,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .head .rar{font-size:9cqw;font-style:italic;line-height:1}
 .foot{padding:2cqw 5cqw 4cqw;font-size:3.3cqw}
 .body{flex:1;min-height:0;margin:0 4cqw;position:relative;z-index:2;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.body.align-top{align-items:flex-start;padding-top:4cqw}
+.body.align-bottom{align-items:flex-end;padding-bottom:4cqw}
 .quote{width:100%;max-height:100%;text-align:center;font-weight:900;line-height:1.38;white-space:pre-wrap;line-break:strict;overflow-wrap:anywhere;text-shadow:var(--ts)}
 .quote span{display:inline-block;white-space:pre}
+.card.font-serif .quote{font-family:'Noto Serif JP','Hiragino Mincho ProN',serif}
+.card.font-retro .quote{font-family:'MS PGothic','Hiragino Kaku Gothic ProN',sans-serif;font-weight:500}
+.card.tc-white .quote{color:#fff;-webkit-text-stroke:1.4cqw rgba(0,0,0,.88);paint-order:stroke fill;text-shadow:0 .4cqw 1.4cqw #000}
+.card.tc-gold .quote{color:#ffe67a;-webkit-text-stroke:1.4cqw rgba(40,18,0,.92);paint-order:stroke fill;text-shadow:0 0 2cqw rgba(255,190,0,.85)}
+.card.tc-red .quote{color:#ff2d46;-webkit-text-stroke:1.4cqw rgba(0,0,0,.92);paint-order:stroke fill;text-shadow:0 0 2cqw rgba(255,0,30,.85)}
+.card.tc-black .quote{color:#111;-webkit-text-stroke:1.3cqw rgba(255,255,255,.92);paint-order:stroke fill;text-shadow:none}
 .shine,.glare{position:absolute;inset:0;border-radius:8cqw;pointer-events:none;overflow:hidden;z-index:3}
 .glare{background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.62),rgba(255,255,255,.14) 25%,transparent 55%);mix-blend-mode:overlay}
 .glare::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.2),transparent 38%)}
@@ -195,17 +203,23 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .s-dasa .nk{align-self:center;border:2px solid #e9ece4;font-size:6cqw;padding:1cqw 7cqw;margin:4cqw}
 .s-dasa .glare,.s-dasa .shine{display:none}
 .art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:0}
+.art-cover{object-fit:cover}
 .art-back{object-fit:cover;filter:blur(12px) brightness(.45);transform:scale(1.15)}
-.photo-dim{position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.35),rgba(0,0,0,.62));z-index:1;pointer-events:none}
+.photo-dim{position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.32),rgba(0,0,0,.62));z-index:1;pointer-events:none}
 .has-photo .head,.has-photo .foot{color:#fff;text-shadow:0 1px 4px #000,0 0 8px rgba(0,0,0,.85)}
 .has-photo .quote{color:#fff;-webkit-text-stroke:1.4cqw rgba(0,0,0,.85);paint-order:stroke fill;text-shadow:0 .4cqw 1.4cqw #000,0 0 2.5cqw rgba(0,0,0,.9)}
+
+/* ポスター型（上部イラスト枠＋下部テキスト枠） */
+.poster-frame{position:relative;z-index:2;margin:1cqw 4.5cqw 2cqw;height:52%;border-radius:3.2cqw;overflow:hidden;border:.6cqw solid var(--line);background:#0c0f24;box-shadow:inset 0 0 6cqw rgba(0,0,0,.6);flex:none}
+.poster-frame img{width:100%;height:100%;object-fit:cover;display:block}
+.poster-body{margin:0 4.5cqw!important;padding:1.5cqw 2cqw;border-radius:2.5cqw;background:rgba(0,0,0,.16)}
 
 /* ---------- 一覧・モーダル ---------- */
 .sheet{z-index:15;background:linear-gradient(180deg,rgba(14,18,56,.97),rgba(6,6,22,.99));display:flex;flex-direction:column}
 .sheet header{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 16px 10px}
 .sheet h2{font-size:19px}
 .close{width:38px;height:38px;font-size:18px}
-.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px calc(env(safe-area-inset-bottom) + 30px);touch-action:pan-y;overscroll-behavior:contain}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px calc(env(safe-area-inset-bottom) + 34px);touch-action:pan-y;overscroll-behavior:contain}
 .bar{height:10px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#6ee7ff,#a58bff,#ff7ad9,#ffd36e);transition:width .5s}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:12px}
@@ -218,23 +232,64 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .locked b{font-size:26px}
 .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes pop{from{transform:scale(.2) rotate(-12deg);opacity:0}}
-.row{display:flex;justify-content:center;gap:12px;margin-top:22px;flex-wrap:wrap}
-.row .glass{padding:12px 20px}
+.row{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.row .glass{padding:11px 16px;font-size:13px}
 .danger{display:block;margin:28px auto 0;font-size:12px;color:#ff9a9a;text-decoration:underline}
-label{display:block;font-size:13px;margin:14px 0 6px;color:#cfd6ff}
-textarea,select{width:100%;font:inherit;font-size:16px;color:#fff;background:#1a2058;border:1px solid #5560b0;border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
-input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
-.photo-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.photo-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:12px;background:#26307a;border:1px solid #6b78d6;font-size:14px;cursor:pointer}
+
+/* ---------- カード作成スタジオ ---------- */
+label{display:block;font-size:12px;margin:12px 0 5px;color:#cfd6ff}
+textarea,select,input[type=text]{width:100%;font:inherit;font-size:15px;color:#fff;background:#1a2058;border:1px solid #5560b0;border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
+input[type=range]{width:100%;accent-color:#ffd65a;height:28px}
+.studio-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 14px;margin-top:12px}
+.studio-title{font-size:13px;font-weight:900;color:#ffe38a;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.grid-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.preview-stage{display:flex;flex-direction:column;align-items:center;margin:12px 0 6px}
+#previewWrap{width:54%;max-width:210px;perspective:800px;touch-action:none}
+#preview{width:100%;transform-style:preserve-3d;transition:transform .08s ease-out}
+.preview-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+.mini-pill{padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.mini-pill:active{transform:scale(.95)}
+.mini-pill.gold{background:rgba(255,210,70,.2);border-color:rgba(255,220,100,.6);color:#ffe896}
+
+.photo-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.photo-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;background:#26307a;border:1px solid #6b78d6;font-size:13px;cursor:pointer;margin:0;color:#fff}
 .photo-btn:active{transform:scale(.96)}
 #mPhoto{display:none}
-#mPhotoClear{padding:9px 14px;border-radius:12px;background:rgba(255,80,100,.2);border:1px solid rgba(255,110,130,.5);color:#ffb3be;font-size:13px}
-#preview{width:46%;margin:16px auto}
+#mCropOpen{padding:10px 14px;border-radius:12px;background:rgba(94,232,255,.18);border:1px solid rgba(94,232,255,.55);color:#9bf3ff;font-size:13px}
+#mPhotoClear{padding:10px 12px;border-radius:12px;background:rgba(255,80,100,.2);border:1px solid rgba(255,110,130,.5);color:#ffb3be;font-size:13px}
+
+.seg-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.seg-btn{flex:1;min-width:60px;padding:8px 6px;border-radius:10px;background:#161b4d;border:1px solid #44509c;font-size:12px;text-align:center;color:#cfd6ff}
+.seg-btn.active{background:linear-gradient(180deg,#ffe680,#f0a81e);color:#3a1d00;border-color:#fff;font-weight:900}
+
+.filter-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:8px}
+.filter-tabs button{padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11px;white-space:nowrap}
+.filter-tabs button.active{background:#ffe38a;color:#2b1600;font-weight:900}
 .mine{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
 .mine span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.mine-btns{display:flex;gap:8px;flex:none}
-.mine-btns button{padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.12);font-size:12px}
+.mine-btns{display:flex;gap:6px;flex:none}
+.mine-btns button{padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.12);font-size:12px}
 .mine-btns button.del{color:#ff9a9a;background:rgba(255,60,80,.16)}
+
+/* ---------- トリミング＆画像調整モーダル ---------- */
+#cropper{z-index:35;background:#07091e;display:flex;flex-direction:column}
+#cropper header{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 14px 8px}
+#cropper h3{font-size:16px}
+#cropArea{position:relative;flex:1;min-height:220px;background:#03040d;overflow:hidden;touch-action:none;display:grid;place-items:center}
+#cropCanvas{width:100%;height:100%;display:block}
+.crop-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.25);padding:4px 12px;border-radius:99px;font-size:11px;white-space:nowrap;pointer-events:none}
+#cropTools{background:#10143c;border-top:1px solid rgba(255,255,255,.18);padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);max-height:46vh;overflow-y:auto}
+.crop-quick{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+.crop-quick button{padding:7px 10px;border-radius:10px;background:#1e2666;border:1px solid #4e5ab8;font-size:12px}
+.crop-quick button:active{transform:scale(.95)}
+.crop-quick button.accent{background:rgba(255,215,70,.18);border-color:#ffd65a;color:#ffe68a}
+.crop-presets{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.crop-presets button{padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.1);font-size:11px;white-space:nowrap}
+.crop-presets button.active{background:#6ee7ff;color:#051428;font-weight:900}
+.slider-row{display:grid;grid-template-columns:64px 1fr 38px;align-items:center;gap:8px;font-size:11px;color:#cfd6ff;margin:3px 0}
+.slider-row input[type=range]{height:22px}
+.slider-row b{text-align:right;color:#fff;font-size:11px}
+
 #dialog{z-index:60;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:30px}
 #dialog>div{background:#151a4a;border:1px solid #6672c8;border-radius:20px;padding:24px 20px;text-align:center;font-size:14px;line-height:1.7;max-width:320px}
 #toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:55;white-space:nowrap;padding:12px 20px;font-size:13px}
@@ -290,57 +345,191 @@ input[type=range]{width:100%;accent-color:#ffd65a;height:30px}
   </section>
 
   <section id="maker" class="layer sheet" hidden>
-    <header><h2>⚙️ カード編集・作成</h2><button class="close glass" data-close="maker">✕</button></header>
+    <header><h2>✨ カード作成スタジオ</h2><button class="close glass" data-close="maker">✕</button></header>
     <div class="scroll">
-      <label for="mTarget">編集するカード / 新規作成</label>
+      <label for="mTarget" style="margin-top:2px">編集対象 / 新規作成</label>
       <select id="mTarget">
         <option value="new">✨ 新しいカードを作成</option>
       </select>
 
-      <div id="preview"></div>
-
-      <label for="mText">名言テキスト（改行できます）</label>
-      <textarea id="mText" rows="3" maxlength="100" placeholder="ここに名言"></textarea>
-
-      <label for="mRarity">レアリティ</label>
-      <select id="mRarity"><option>UR</option><option selected>SR</option><option>N</option><option>N.K</option></select>
-
-      <label for="mStyle">演出スタイル</label>
-      <select id="mStyle">
-        <option value="emperor">極・帝王UR（神降臨）</option>
-        <option value="gold">ゴールドUR</option>
-        <option value="rainbow" selected>レインボーSR</option>
-        <option value="psycho">サイコUR</option>
-        <option value="horror">ホラーUR</option>
-        <option value="taunt">煽り特化</option>
-        <option value="dasa">ダサい黒板N.K</option>
-        <option value="silver">通常N</option>
-      </select>
-
-      <label>カード画像（任意・写真を追加可能）</label>
-      <div class="photo-box">
-        <label for="mPhoto" class="photo-btn">📷 写真を選ぶ</label>
-        <input id="mPhoto" type="file" accept="image/*">
-        <button id="mPhotoClear" type="button" hidden>写真を外す</button>
+      <div class="preview-stage">
+        <div id="previewWrap"><div id="preview"></div></div>
+        <div class="preview-actions">
+          <button type="button" id="mTestAnim" class="mini-pill gold">🎬 当選演出をテスト</button>
+          <button type="button" id="mDuplicate" class="mini-pill">📋 複製して新規作成</button>
+        </div>
       </div>
 
-      <label for="mPhotoMode">画像と文字の表示方法</label>
-      <select id="mPhotoMode">
-        <option value="text" selected>文字のみ（画像なし）</option>
-        <option value="image">写真のみ（フル表示）</option>
-        <option value="overlay">写真 ＋ 文字重ね</option>
-      </select>
+      <!-- ① セリフ・基本設定 -->
+      <div class="studio-card">
+        <div class="studio-title"><span>① セリフ・レアリティ</span></div>
+        <label for="mText">名言テキスト（改行で複数行 / | で改行位置指定）</label>
+        <textarea id="mText" rows="3" maxlength="120" placeholder="ここに名言を入力"></textarea>
 
-      <label for="mWeight">出やすさ（重み）: <b id="mWeightNum">5</b>　<span id="mPct"></span></label>
-      <input id="mWeight" type="range" min="0" max="50" value="5">
+        <div class="grid-2col">
+          <div>
+            <label for="mRarity">レアリティ</label>
+            <select id="mRarity"><option>UR</option><option selected>SR</option><option>N</option><option>N.K</option></select>
+          </div>
+          <div>
+            <label for="mStyle">カード枠スタイル</label>
+            <select id="mStyle">
+              <option value="emperor">極・帝王UR</option>
+              <option value="gold">ゴールドUR</option>
+              <option value="rainbow" selected>レインボーSR</option>
+              <option value="psycho">サイコUR</option>
+              <option value="horror">ホラーUR</option>
+              <option value="taunt">煽り特化</option>
+              <option value="dasa">黒板N.K</option>
+              <option value="silver">通常N</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 画像・トリミング -->
+      <div class="studio-card">
+        <div class="studio-title"><span>② 写真・トリミング加工</span></div>
+        <div class="photo-box">
+          <label for="mPhoto" class="photo-btn">📷 写真を選ぶ</label>
+          <input id="mPhoto" type="file" accept="image/*">
+          <button id="mCropOpen" type="button" hidden>✂️ トリミング・色調補正</button>
+          <button id="mPhotoClear" type="button" hidden>外す</button>
+        </div>
+
+        <label for="mPhotoMode">レイアウト構成</label>
+        <select id="mPhotoMode">
+          <option value="text" selected>文字のみ（画像なし）</option>
+          <option value="poster">トレカ風（上部に写真枠 ＋ 下部に名言）</option>
+          <option value="overlay">全面写真 ＋ 文字重ね</option>
+          <option value="image">写真のみ（フル表示・文字なし）</option>
+        </select>
+
+        <div id="mFitWrap" hidden>
+          <label>写真の収め方</label>
+          <div class="seg-row" id="mPhotoFitSeg">
+            <button type="button" class="seg-btn active" data-val="cover">枠いっぱいに拡大</button>
+            <button type="button" class="seg-btn" data-val="contain">全体を表示（余白ぼかし）</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ 文字デザイン・特殊演出 -->
+      <div class="studio-card">
+        <div class="studio-title"><span>③ 文字デザイン・当選演出</span></div>
+        <div class="grid-2col">
+          <div>
+            <label for="mFont">フォント</label>
+            <select id="mFont">
+              <option value="gothic" selected>ゴシック（標準）</option>
+              <option value="serif">明朝体（重厚・シリアス）</option>
+              <option value="retro">レトロ・黒板風</option>
+            </select>
+          </div>
+          <div>
+            <label for="mTextColor">文字カラー</label>
+            <select id="mTextColor">
+              <option value="auto" selected>自動（枠に合わせる）</option>
+              <option value="white">白文字 ＋ 黒フチ</option>
+              <option value="gold">黄金文字 ＋ 黒フチ</option>
+              <option value="red">血文字レッド ＋ 黒フチ</option>
+              <option value="black">黒文字 ＋ 白フチ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2col">
+          <div>
+            <label>文字の縦位置</label>
+            <div class="seg-row" id="mAlignSeg">
+              <button type="button" class="seg-btn" data-val="top">上</button>
+              <button type="button" class="seg-btn active" data-val="center">中央</button>
+              <button type="button" class="seg-btn" data-val="bottom">下</button>
+            </div>
+          </div>
+          <div>
+            <label for="mFontScale">文字サイズ: <b id="mFontScaleNum">100%</b></label>
+            <input id="mFontScale" type="range" min="60" max="150" step="5" value="100">
+          </div>
+        </div>
+
+        <div class="grid-2col">
+          <div>
+            <label for="mSubLabel">右下パック表記（任意）</label>
+            <input id="mSubLabel" type="text" maxlength="18" placeholder="ORIGINAL">
+          </div>
+          <div>
+            <label for="mFx">当選時の特殊演出</label>
+            <select id="mFx">
+              <option value="">標準（レアリティ通り）</option>
+              <option value="god">⚡ 神降臨カットイン</option>
+              <option value="fake">🚨 ガンガン赤帯フェイク</option>
+              <option value="horror">👁️ ホラー砂嵐演出</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 排出率・保存 -->
+      <div class="studio-card">
+        <div class="studio-title"><span>④ 排出率設定</span><span id="mPct" style="color:#9bf3ff;font-size:12px"></span></div>
+        <label for="mWeight">出やすさ（重み 0〜50）: <b id="mWeightNum">5</b>（0で排出オフ）</label>
+        <input id="mWeight" type="range" min="0" max="50" value="5">
+      </div>
 
       <div class="row">
         <button id="mSave" class="cta">保存する</button>
         <button id="mResetCard" class="glass" hidden>初期状態に戻す</button>
       </div>
 
-      <label style="margin-top:28px">収録カード一覧（タップで編集・確率確認）</label>
+      <div style="margin-top:28px;display:flex;justify-content:space-between;align-items:center">
+        <label style="margin:0">収録カード一覧（タップで編集）</label>
+      </div>
+      <div class="filter-tabs" id="mFilterTabs">
+        <button type="button" class="active" data-filter="ALL">すべて</button>
+        <button type="button" data-filter="CUSTOM">自作のみ</button>
+        <button type="button" data-filter="UR">UR</button>
+        <button type="button" data-filter="SR">SR</button>
+        <button type="button" data-filter="N">N</button>
+        <button type="button" data-filter="N.K">N.K</button>
+      </div>
       <div id="mList"></div>
+    </div>
+  </section>
+
+  <!-- トリミング・画像調整モーダル -->
+  <section id="cropper" class="layer" hidden>
+    <header>
+      <h3>✂️ トリミング・画像加工</h3>
+      <button type="button" id="cropCancel" class="close glass">✕</button>
+    </header>
+    <div id="cropArea">
+      <canvas id="cropCanvas"></canvas>
+      <div class="crop-hint">ドラッグで移動 ／ スライダーで拡大</div>
+    </div>
+    <div id="cropTools">
+      <div class="crop-quick">
+        <button type="button" id="cropAspectBtn">📐 枠比率: カード全面</button>
+        <button type="button" id="cropRotate">↻ 90°回転</button>
+        <button type="button" id="cropFlip">⇄ 反転</button>
+        <button type="button" id="cropCutout" class="accent">🪄 背景透過</button>
+        <button type="button" id="cropReset">リセット</button>
+      </div>
+      <div class="crop-presets" id="cropPresets">
+        <button type="button" class="active" data-preset="normal">標準</button>
+        <button type="button" class="vivid">くっきり鮮やか</button>
+        <button type="button" class="gold">神々しい黄金</button>
+        <button type="button" class="horror">ホラー調</button>
+        <button type="button" class="mono">モノクロ</button>
+        <button type="button" class="retro">レトロ</button>
+      </div>
+      <div class="slider-row"><span>ズーム</span><input id="cZoom" type="range" min="0.4" max="4" step="0.02" value="1"><b id="cZoomNum">1.0x</b></div>
+      <div class="slider-row"><span>明るさ</span><input id="cBright" type="range" min="50" max="160" value="100"><b id="cBrightNum">100%</b></div>
+      <div class="slider-row"><span>コントラスト</span><input id="cContrast" type="range" min="50" max="180" value="100"><b id="cContrastNum">100%</b></div>
+      <div class="slider-row"><span>彩度</span><input id="cSat" type="range" min="0" max="200" value="100"><b id="cSatNum">100%</b></div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="cropApply" class="cta" style="min-width:200px;padding:12px 24px;font-size:16px">この範囲で決定</button>
+      </div>
     </div>
   </section>
 
