@@ -31,7 +31,7 @@ const gachaPool = [
 const BGM_LIST = [
   'うどんスープジャズ.mp3',
   'うどんスープw.mp3',
-  '' // BGMなし
+  ''
 ];
 
 const IMPACT_SOUNDS = [
@@ -70,7 +70,6 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const rand = (a,b) => a + Math.random()*(b-a);
 
-/* ファイル名候補（NFC / NFD / GitHub rawフォールバック） */
 function fileCandidates(name) {
   const nfc = name.normalize('NFC');
   const nfd = name.normalize('NFD');
@@ -98,14 +97,21 @@ try{
 }catch(e){}
 
 function save(){
-  if(TEST) return;
-  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ toast('保存に失敗しました'); }
+  if(TEST) return true;
+  try{
+    localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
+  }catch(e){
+    toast('保存容量が上限に近づいています。不要な画像を減らしてください', 3500);
+    return false;
+  }
 }
 
-const allCards = () => {
+const allCards = ({ includeDisabled = false } = {}) => {
   const defaults = gachaPool.map(c => Object.assign({}, c, state.overrides[c.id] || {}));
   const customs = state.custom.map((c,i) => ({...c, no:24+i, isCustom:true}));
-  return defaults.concat(customs).filter(c => c.weight > 0);
+  const merged = defaults.concat(customs);
+  return includeDisabled ? merged : merged.filter(c => c.weight > 0);
 };
 
 const pad = n => String(n).padStart(2,'0');
@@ -114,7 +120,7 @@ function draw(){
   const cards = allCards();
   if(TEST){ const f=cards.find(c=>c.id===TEST || c.no===TEST); if(f) return f; }
   let total = cards.reduce((s,c)=>s+c.weight, 0);
-  if(total <= 0) return cards[0];
+  if(total <= 0) return cards[0] || gachaPool[0];
   let r = Math.random() * total;
   for(const c of cards){ r-=c.weight; if(r<0) return c; }
   return cards[cards.length-1];
@@ -143,7 +149,6 @@ const Snd = {
       this.master = c.createGain();
       this.master.gain.value = state.muted ? 0 : 0.85;
       this.master.connect(c.destination);
-      // iOS Safariのサイレントスイッチ・ロック解除用無音バッファ再生
       try {
         const silent = c.createBuffer(1, 1, 22050);
         const src = c.createBufferSource();
@@ -500,57 +505,120 @@ const burstColors = c => ({
    カード描画
    ========================================================= */
 function makeCard(c){
-  const root=el('div','card s-'+c.style+(['rainbow','gold','emperor','psycho'].includes(c.style)?' has-shine':''));
-  const face=el('div','face'), inner=el('div','inner'); face.append(inner); root.append(face);
-  const dasa=c.style==='dasa';
+  const classes = ['card', 's-' + c.style];
+  if (['rainbow','gold','emperor','psycho'].includes(c.style)) classes.push('has-shine');
+  if (c.font && c.font !== 'gothic') classes.push('font-' + c.font);
+  if (c.textColor && c.textColor !== 'auto') classes.push('tc-' + c.textColor);
+
+  const root = el('div', classes.join(' '));
+  root.dataset.fontScale = c.fontScale || 100;
+
+  const face = el('div','face'), inner = el('div','inner');
+  face.append(inner); root.append(face);
+
+  const dasa = c.style === 'dasa';
   const mode = c.photoMode || (c.image && c.photo ? 'image' : 'text');
-  
-  if(mode === 'image' && c.photo){
-    const back=el('img','art art-back'), art=el('img','art'); 
-    back.src=art.src=c.photo; back.alt=''; art.alt='カード画像';
-    inner.append(back,art);
+  const fitClass = c.photoFit === 'contain' ? 'art' : 'art art-cover';
+
+  if (mode === 'image' && c.photo) {
+    if (c.photoFit === 'contain') {
+      const back = el('img','art art-back'); back.src = c.photo; back.alt = '';
+      inner.append(back);
+    }
+    const art = el('img', fitClass);
+    art.src = c.photo; art.alt = 'カード画像';
+    inner.append(art);
   } else {
-    if(c.photo && mode === 'overlay'){
+    if (c.photo && mode === 'overlay') {
       root.classList.add('has-photo');
-      const back=el('img','art art-back'), art=el('img','art'); 
-      back.src=art.src=c.photo; back.alt=''; art.alt='';
-      inner.append(back, art, el('div', 'photo-dim'));
+      if (c.photoFit === 'contain') {
+        const back = el('img','art art-back'); back.src = c.photo; back.alt = '';
+        inner.append(back);
+      }
+      const art = el('img', fitClass);
+      art.src = c.photo; art.alt = '';
+      inner.append(art, el('div', 'photo-dim'));
     }
-    if(!dasa){
-      const head=el('div','head'); head.append(el('span','rar',c.rarity), el('span','','No.'+pad(c.no || c.id))); inner.append(head);
+
+    if (!dasa) {
+      const head = el('div','head');
+      head.append(el('span','rar',c.rarity), el('span','','No.'+pad(c.no || c.id)));
+      inner.append(head);
     }
-    if(c.style==='emperor'){
-      const d=el('div','dust');
-      for(let i=0;i<18;i++){ const p=el('i'); p.style.cssText=`left:${(i*53)%100}%;animation-duration:${2.4+(i%5)*.6}s;animation-delay:${-(i*.43)}s`; d.append(p); }
+
+    if (c.style === 'emperor') {
+      const d = el('div','dust');
+      for(let i=0;i<18;i++){
+        const p = el('i');
+        p.style.cssText = `left:${(i*53)%100}%;animation-duration:${2.4+(i%5)*.6}s;animation-delay:${-(i*.43)}s`;
+        d.append(p);
+      }
       inner.append(d);
     }
-    if(c.style==='taunt'){
-      for(let i=0;i<16;i++){ const q=el('span','qm',i%3?'？':'?'); q.style.cssText=`left:${(i%4)*25+(i%8>3?9:1)}%;top:${Math.floor(i/4)*24+4}%;font-size:${9+(i*7)%12}cqw;rotate:${(i*47)%60-30}deg`; inner.append(q); }
+
+    if (c.style === 'taunt') {
+      for(let i=0;i<16;i++){
+        const q = el('span','qm',i%3?'？':'?');
+        q.style.cssText = `left:${(i%4)*25+(i%8>3?9:1)}%;top:${Math.floor(i/4)*24+4}%;font-size:${9+(i*7)%12}cqw;rotate:${(i*47)%60-30}deg`;
+        inner.append(q);
+      }
     }
-    const body=el('div','body'), q=el('div','quote');
-    c.text.split('\n').forEach((line,i)=>{ 
-      if(i) q.append('\n'); 
-      line.split('|').forEach(part=>q.append(el('span','',part))); 
+
+    if (mode === 'poster' && c.photo) {
+      const frame = el('div', 'poster-frame');
+      const img = el('img');
+      img.src = c.photo;
+      img.alt = '';
+      if (c.photoFit === 'contain') img.style.objectFit = 'contain';
+      frame.append(img);
+      inner.append(frame);
+    }
+
+    const bodyCls = ['body'];
+    if (mode === 'poster' && c.photo) bodyCls.push('poster-body');
+    if (c.textAlign === 'top') bodyCls.push('align-top');
+    else if (c.textAlign === 'bottom') bodyCls.push('align-bottom');
+
+    const body = el('div', bodyCls.join(' ')), q = el('div','quote');
+    c.text.split('\n').forEach((line,i)=>{
+      if(i) q.append('\n');
+      line.split('|').forEach(part=>q.append(el('span','',part)));
     });
     body.append(q); inner.append(body);
-    if(dasa) inner.append(el('div','nk',c.rarity));
-    else { const foot=el('div','foot'); foot.append(el('span','','LITERA'), el('span','',c.isCustom?'ORIGINAL':'MEIGEN PACK')); inner.append(foot); }
+
+    if (dasa) {
+      inner.append(el('div','nk',c.rarity));
+    } else {
+      const foot = el('div','foot');
+      const rightLabel = (c.subLabel && c.subLabel.trim()) ? c.subLabel.trim() : (c.isCustom ? 'ORIGINAL' : 'MEIGEN PACK');
+      foot.append(el('span','','LITERA'), el('span','',rightLabel));
+      inner.append(foot);
+    }
   }
+
   root.append(el('div','shine'), el('div','glare'));
   return root;
 }
 
 function fit(root){
-  const q=root.querySelector('.quote'); if(!q) return;
-  const body=q.parentElement, w=root.clientWidth; if(!w) return;
+  const q = root.querySelector('.quote'); if(!q) return;
+  const body = q.parentElement, w = root.clientWidth; if(!w) return;
+  const scale = (Number(root.dataset.fontScale) || 100) / 100;
   const lines = q.textContent.split('\n');
-  const longest=Math.max(...lines.map(l=>[...l].length));
-  const max=w*(q.textContent.length<=5?.27:longest<=5?.19:.135);
-  const ok=()=>q.scrollWidth<=body.clientWidth+1 && q.scrollHeight<=body.clientHeight*.96;
-  const search=()=>{ let lo=1,hi=max; for(let i=0;i<12;i++){ const m=(lo+hi)/2; q.style.fontSize=m+'px'; ok()?lo=m:hi=m; } q.style.fontSize=lo+'px'; return lo; };
-  q.style.whiteSpace='pre'; q.querySelectorAll('span').forEach(s=>s.style.display='inline');
-  if(search() >= w*.088) return; 
-  q.style.whiteSpace='pre-wrap'; q.querySelectorAll('span').forEach(s=>s.style.display='inline-block');
+  const longest = Math.max(...lines.map(l=>[...l].length));
+  const max = w * (q.textContent.length<=5?.27:longest<=5?.19:.135);
+  const ok = () => q.scrollWidth <= body.clientWidth + 1 && q.scrollHeight <= body.clientHeight * .96;
+  const search = () => {
+    let lo = 1, hi = max;
+    for(let i=0;i<12;i++){ const m=(lo+hi)/2; q.style.fontSize=m+'px'; ok()?lo=m:hi=m; }
+    q.style.fontSize = (lo * scale) + 'px';
+    return lo;
+  };
+  q.style.whiteSpace = 'pre';
+  q.querySelectorAll('span').forEach(s=>s.style.display='inline');
+  if (search() >= w * .088) return;
+  q.style.whiteSpace = 'pre-wrap';
+  q.querySelectorAll('span').forEach(s=>s.style.display='inline-block');
   search();
 }
 const fitAll = box => box.querySelectorAll('.card').forEach(fit);
@@ -602,27 +670,28 @@ viewer.addEventListener('pointerup',endDrag);
 viewer.addEventListener('pointercancel',endDrag);
 viewer.addEventListener('pointerleave',()=>{ if(!drag) tgt=null; });
 
-function openViewer(c,{pulled=false,isNew=false}={}){
+function openViewer(c,{pulled=false,isNew=false,isTest=false}={}){
   const fx=$('#vFx'), [a1,a2]=AURA[c.style] || AURA.silver;
   viewer.style.setProperty('--a1',a1); viewer.style.setProperty('--a2',a2);
   viewer.style.background = c.style==='dasa' ? '#3b3b36' : c.style==='horror' ? '#020000' : '';
   fx.innerHTML='';
   if(c.style!=='dasa'){
     fx.innerHTML='<div class="aura"></div>';
-    if(c.style==='emperor') fx.innerHTML+=`<div id="pillar"></div><div class="circle">${circleSVG('#ffd45a')}</div><div class="circle two">${circleSVG('#fff0b0')}</div>`;
+    if(c.style==='emperor' || c.fx==='god') fx.innerHTML+=`<div id="pillar"></div><div class="circle">${circleSVG('#ffd45a')}</div><div class="circle two">${circleSVG('#fff0b0')}</div>`;
     fx.innerHTML+='<div class="glow"></div>';
   }
   const info=$('#vInfo'); info.innerHTML='';
-  const em=el('em','glass',`No.${pad(c.no||c.id)}　${c.rarity}　所持 ×${state.owned[c.id]||0}`); info.append(em);
+  const label = isTest ? '演出テストプレビュー' : `No.${pad(c.no||c.id)}　${c.rarity}　所持 ×${state.owned[c.id]||0}`;
+  const em=el('em','glass',label); info.append(em);
   if(isNew) em.append(el('span','new','NEW!'));
   const card=makeCard(c); tilt.innerHTML=''; tilt.append(card);
   const btns=$('#vBtns'); btns.innerHTML='';
-  const back=el('button','glass',pulled?'ホームへ':'閉じる'); 
+  const back=el('button','glass',isTest?'エディターへ戻る':pulled?'ホームへ':'閉じる');
   back.onclick=closeViewer; btns.append(back);
-  if(pulled){ 
-    const again=el('button','cta','もう1回引く'); 
-    again.onclick=()=>{ closeViewer(); pull(); }; 
-    btns.append(again); 
+  if(pulled && !isTest){
+    const again=el('button','cta','もう1回引く');
+    again.onclick=()=>{ closeViewer(); pull(); };
+    btns.append(again);
   }
   viewer.hidden=false; openedAt=performance.now(); tgt=null; drag=false;
   fit(card);
@@ -706,37 +775,41 @@ function horrorSequence(){
   });
 }
 
+async function playRevealSequence(c, { isNew = false, isTest = false } = {}) {
+  const isGod = c.style === 'emperor' || c.fx === 'god';
+  if (c.fx === 'fake') { await wait(400); showBands(); await wait(1250); }
+  else if (c.fx === 'horror') { await wait(850); }
+  else if (isGod) { await wait(880); }
+  else await wait(1130);
+
+  if (c.fx === 'horror') {
+    await horrorSequence();
+    endCharge(); bgmResume();
+  } else {
+    if (isGod) await godSequence();
+    else flash();
+
+    endCharge();
+    openViewer(c, { pulled: !isTest, isNew, isTest });
+    Snd.burst();
+    if (!isGod) setTimeout(() => Snd.reveal(c), 150);
+
+    const bColors = burstColors(c);
+    if (bColors && bColors.length) FX.explode(bColors, c.rarity === 'N' ? 35 : c.rarity === 'SR' ? 90 : 150);
+    if (isGod) FX.feathers();
+  }
+}
+
 async function pull(){
   if(busy || !viewer.hidden) return;
   busy=true;
   Snd.init();
   tapSound();
   if(window.Tear && !await Tear.run()){ busy=false; return; }
-  
+
   const c=draw(), isNew=acquire(c); state.count++; save();
   startCharge();
-  
-  if(c.fx==='fake'){ await wait(400); showBands(); await wait(1250); }
-  else if(c.fx==='horror'){ await wait(850); }
-  else if(c.style==='emperor'){ await wait(880); }
-  else await wait(1130);
-
-  if(c.fx==='horror'){
-    await horrorSequence();
-    endCharge(); bgmResume();
-  }else{
-    if(c.style==='emperor') await godSequence();
-    else flash();
-    
-    endCharge();
-    openViewer(c,{pulled:true,isNew});
-    Snd.burst(); 
-    if(c.style!=='emperor') setTimeout(()=>Snd.reveal(c),150);
-    
-    const bColors = burstColors(c);
-    if(bColors && bColors.length) FX.explode(bColors, c.rarity==='N'?35:c.rarity==='SR'?90:150);
-    if(c.style==='emperor') FX.feathers();
-  }
+  await playRevealSequence(c, { isNew, isTest: false });
   refresh();
   busy=false;
 }
@@ -745,21 +818,21 @@ async function pullTen(){
   if(busy) return;
   busy=true; Snd.init(); tapSound();
   $('#ten').hidden=true; FX.clear(); bgmResume();
-  
+
   if(window.Tear && !await Tear.run({label:'10連：'})){ busy=false; return; }
-  
+
   const results=Array.from({length:10},()=>{ const c=draw(); return {c,isNew:acquire(c)}; });
   state.count+=10; save();
-  
+
   startCharge();
   if(results.some(r=>r.c.fx==='fake')){ await wait(400); showBands(); await wait(1250); } else await wait(1130);
-  
-  const hasGod=results.some(r=>r.c.style==='emperor');
+
+  const hasGod=results.some(r=>r.c.style==='emperor' || r.c.fx==='god');
   if(results.some(r=>r.c.fx==='horror')){ await horrorSequence(); if(!hasGod) bgmResume(); }
   if(hasGod) await godSequence(); else flash();
-  
+
   endCharge();
-  
+
   const grid=$('#tenGrid'); grid.innerHTML='';
   results.forEach(({c,isNew},i)=>{
     const b=el('button','cell pop'); b.style.animationDelay=i*.08+'s'; b.append(makeCard(c));
@@ -767,29 +840,29 @@ async function pullTen(){
     b.onclick=()=>view(c);
     grid.append(b);
   });
-  
+
   $('#ten').hidden=false; $('#ten .scroll').scrollTop=0; fitAll(grid);
   Snd.burst();
-  
+
   const best=results.map(r=>r.c).sort((a,b)=>RANK[b.rarity]-RANK[a.rarity])[0];
   if(!hasGod) setTimeout(()=>Snd.reveal(best),150);
-  
+
   FX.explode(['#ffd34d','#5ee8ff','#ff6bd0','#fff'],110);
   if(hasGod) FX.feathers(35);
-  
+
   refresh();
   busy=false;
 }
 
 function view(c){
   tapSound();
-  if(c.fx==='horror'||c.style==='emperor') bgmDuck();
+  if(c.fx==='horror'||c.style==='emperor'||c.fx==='god') bgmDuck();
   openViewer(c);
-  if(c.style==='emperor') FX.feathers(30);
+  if(c.style==='emperor'||c.fx==='god') FX.feathers(30);
 }
 
 /* =========================================================
-   UI・画面遷移・図鑑・メーカー
+   UI・画面遷移・図鑑
    ========================================================= */
 let toastT=0;
 function toast(msg,ms=2500){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms); }
@@ -807,7 +880,7 @@ function refresh(){
 }
 
 function renderDex(){
-  const cards=allCards(), have=cards.filter(c=>state.owned[c.id]).length, pct=Math.floor(have/cards.length*100);
+  const cards=allCards(), have=cards.filter(c=>state.owned[c.id]).length, pct=cards.length?Math.floor(have/cards.length*100):0;
   $('#dexRate').textContent=`コンプ率 ${pct}%（${have} / ${cards.length}）`;
   $('#dexBar').style.width=pct+'%';
   const grid=$('#dexGrid'); grid.innerHTML='';
@@ -821,59 +894,470 @@ function renderDex(){
   fitAll(grid);
 }
 
-/* ---------- カードエディター ---------- */
+/* =========================================================
+   トリミング・画像加工スタジオ（Cropper）
+   ========================================================= */
+const Cropper = (() => {
+  const modal = $('#cropper');
+  const area = $('#cropArea');
+  const cv = $('#cropCanvas');
+  const g = cv.getContext('2d');
+
+  let baseImg = null;
+  let workingImg = null;
+  let isCutout = false;
+  let aspectMode = 'card'; // 'card' (63:88) or 'poster' (100:73)
+  let panX = 0, panY = 0, zoom = 1, rot = 0, flipX = false;
+  let bright = 100, contrast = 100, sat = 100, preset = 'normal';
+  let frame = { x: 0, y: 0, w: 200, h: 280 };
+
+  let pointers = new Map();
+  let lastSingle = null;
+  let lastPinchDist = 0;
+
+  function setSegButtons() {
+    $('#cropAspectBtn').textContent = aspectMode === 'poster' ? '📐 枠比率: トレカ上枠' : '📐 枠比率: カード全面';
+  }
+
+  function resetParams() {
+    panX = 0; panY = 0; zoom = 1; rot = 0; flipX = false;
+    bright = 100; contrast = 100; sat = 100; preset = 'normal';
+    $('#cZoom').value = '1'; $('#cZoomNum').textContent = '1.0x';
+    $('#cBright').value = '100'; $('#cBrightNum').textContent = '100%';
+    $('#cContrast').value = '100'; $('#cContrastNum').textContent = '100%';
+    $('#cSat').value = '100'; $('#cSatNum').textContent = '100%';
+    document.querySelectorAll('#cropPresets button').forEach(b => b.classList.toggle('active', b.dataset.preset === 'normal'));
+    setSegButtons();
+  }
+
+  function applyPreset(p) {
+    preset = p;
+    const map = {
+      normal: [100, 100, 100],
+      vivid:  [105, 124, 145],
+      gold:   [112, 125, 140],
+      horror: [80,  155, 30],
+      mono:   [102, 135, 0],
+      retro:  [105, 92,  75]
+    };
+    const [b, c, s] = map[p] || [100, 100, 100];
+    bright = b; contrast = c; sat = s;
+    $('#cBright').value = String(b); $('#cBrightNum').textContent = b + '%';
+    $('#cContrast').value = String(c); $('#cContrastNum').textContent = c + '%';
+    $('#cSat').value = String(s); $('#cSatNum').textContent = s + '%';
+    document.querySelectorAll('#cropPresets button').forEach(btn => btn.classList.toggle('active', btn.dataset.preset === p));
+    draw();
+  }
+
+  function open(img, { defaultAspect = 'card' } = {}) {
+    baseImg = img;
+    workingImg = img;
+    isCutout = false;
+    $('#cropCutout').textContent = '🪄 背景透過';
+    aspectMode = defaultAspect;
+    resetParams();
+    modal.hidden = false;
+    requestAnimationFrame(() => {
+      resize();
+      fitInitialZoom();
+      draw();
+    });
+  }
+
+  function close() {
+    modal.hidden = true;
+    pointers.clear();
+  }
+
+  function resize() {
+    if (modal.hidden) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = area.clientWidth, H = area.clientHeight;
+    cv.width = Math.max(1, Math.round(W * dpr));
+    cv.height = Math.max(1, Math.round(H * dpr));
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const ratio = aspectMode === 'poster' ? (100 / 73) : (63 / 88);
+    const maxW = W * 0.78, maxH = H * 0.82;
+    let fw = maxW, fh = fw / ratio;
+    if (fh > maxH) { fh = maxH; fw = fh * ratio; }
+    frame = { x: (W - fw) / 2, y: (H - fh) / 2, w: fw, h: fh };
+  }
+
+  function fitInitialZoom() {
+    if (!workingImg) return;
+    const swapped = (rot % 180) !== 0;
+    const iw = swapped ? workingImg.naturalHeight : workingImg.naturalWidth;
+    const ih = swapped ? workingImg.naturalWidth : workingImg.naturalHeight;
+    const baseScale = Math.max(frame.w / iw, frame.h / ih);
+    zoom = 1;
+    $('#cZoom').value = '1';
+    $('#cZoomNum').textContent = '1.0x';
+    panX = 0; panY = 0;
+    return baseScale;
+  }
+
+  function buildFilterString() {
+    let f = `brightness(${bright}%) contrast(${contrast}%) saturate(${sat}%)`;
+    if (preset === 'gold') f += ' sepia(35%)';
+    else if (preset === 'retro') f += ' sepia(48%)';
+    return f;
+  }
+
+  function renderToContext(ctx, targetW, targetH, scaleFactor) {
+    if (!workingImg) return;
+    const swapped = (rot % 180) !== 0;
+    const iw = swapped ? workingImg.naturalHeight : workingImg.naturalWidth;
+    const ih = swapped ? workingImg.naturalWidth : workingImg.naturalHeight;
+    const baseScale = Math.max(frame.w / iw, frame.h / ih);
+    const totalScale = baseScale * zoom * scaleFactor;
+
+    ctx.save();
+    ctx.translate(targetW / 2 + panX * scaleFactor, targetH / 2 + panY * scaleFactor);
+    ctx.rotate((rot * Math.PI) / 180);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.filter = buildFilterString();
+    ctx.drawImage(
+      workingImg,
+      (-workingImg.naturalWidth * totalScale) / 2,
+      (-workingImg.naturalHeight * totalScale) / 2,
+      workingImg.naturalWidth * totalScale,
+      workingImg.naturalHeight * totalScale
+    );
+    ctx.restore();
+
+    if (preset === 'horror') {
+      const vg = ctx.createRadialGradient(targetW/2, targetH/2, targetW*0.2, targetW/2, targetH/2, targetH*0.75);
+      vg.addColorStop(0, 'rgba(80,0,0,0.08)');
+      vg.addColorStop(1, 'rgba(15,0,0,0.68)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, targetW, targetH);
+    } else if (preset === 'gold') {
+      const gg = ctx.createLinearGradient(0, 0, targetW, targetH);
+      gg.addColorStop(0, 'rgba(255,230,120,0.18)');
+      gg.addColorStop(1, 'rgba(255,170,20,0.12)');
+      ctx.fillStyle = gg;
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+  }
+
+  function draw() {
+    if (modal.hidden || !workingImg) return;
+    const W = area.clientWidth, H = area.clientHeight;
+    g.clearRect(0, 0, W, H);
+
+    // チェッカーボード背景（透過確認用）
+    const sz = 14;
+    for (let y = frame.y; y < frame.y + frame.h; y += sz) {
+      for (let x = frame.x; x < frame.x + frame.w; x += sz) {
+        g.fillStyle = ((Math.floor(x / sz) + Math.floor(y / sz)) % 2 === 0) ? '#1c2142' : '#12162e';
+        g.fillRect(x, y, Math.min(sz, frame.x + frame.w - x), Math.min(sz, frame.y + frame.h - y));
+      }
+    }
+
+    // 全体を薄く描画
+    g.save();
+    g.globalAlpha = 0.32;
+    g.translate(frame.x, frame.y);
+    renderToContext(g, frame.w, frame.h, 1);
+    g.restore();
+
+    // 枠内を鮮明にクリップ描画
+    g.save();
+    g.beginPath();
+    g.rect(frame.x, frame.y, frame.w, frame.h);
+    g.clip();
+    g.translate(frame.x, frame.y);
+    renderToContext(g, frame.w, frame.h, 1);
+    g.restore();
+
+    // 枠線と3分割グリッド
+    g.save();
+    g.strokeStyle = '#ffe38a';
+    g.lineWidth = 2;
+    g.strokeRect(frame.x, frame.y, frame.w, frame.h);
+
+    g.strokeStyle = 'rgba(255,255,255,0.28)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 1; i <= 2; i++) {
+      const gx = frame.x + (frame.w * i) / 3;
+      const gy = frame.y + (frame.h * i) / 3;
+      g.moveTo(gx, frame.y); g.lineTo(gx, frame.y + frame.h);
+      g.moveTo(frame.x, gy); g.lineTo(frame.x + frame.w, gy);
+    }
+    g.stroke();
+    g.restore();
+  }
+
+  function exportCroppedDataUrl() {
+    const outW = aspectMode === 'poster' ? 560 : 540;
+    const outH = aspectMode === 'poster' ? 409 : 754;
+    const scaleFactor = outW / frame.w;
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const ctx = out.getContext('2d');
+    if (!isCutout) {
+      ctx.fillStyle = '#080b1e';
+      ctx.fillRect(0, 0, outW, outH);
+    }
+    renderToContext(ctx, outW, outH, scaleFactor);
+    return isCutout ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', 0.84);
+  }
+
+  // ポインター操作（1本指ドラッグ & 2本指ピンチ）
+  area.addEventListener('pointerdown', e => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { area.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pointers.size === 1) {
+      lastSingle = { x: e.clientX, y: e.clientY };
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+
+  area.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1 && lastSingle) {
+      panX += e.clientX - lastSingle.x;
+      panY += e.clientY - lastSingle.y;
+      lastSingle = { x: e.clientX, y: e.clientY };
+      draw();
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist > 10) {
+        const ratio = dist / lastPinchDist;
+        zoom = Math.min(4, Math.max(0.4, zoom * ratio));
+        $('#cZoom').value = zoom.toFixed(2);
+        $('#cZoomNum').textContent = zoom.toFixed(1) + 'x';
+        draw();
+      }
+      lastPinchDist = dist;
+    }
+  });
+
+  function upPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 1) {
+      const rem = [...pointers.values()][0];
+      lastSingle = { x: rem.x, y: rem.y };
+    } else {
+      lastSingle = null;
+      lastPinchDist = 0;
+    }
+  }
+  area.addEventListener('pointerup', upPointer);
+  area.addEventListener('pointercancel', upPointer);
+
+  $('#cropAspectBtn').onclick = () => {
+    tapSound();
+    aspectMode = aspectMode === 'card' ? 'poster' : 'card';
+    setSegButtons();
+    resize();
+    draw();
+  };
+
+  $('#cropRotate').onclick = () => {
+    tapSound();
+    rot = (rot + 90) % 360;
+    draw();
+  };
+
+  $('#cropFlip').onclick = () => {
+    tapSound();
+    flipX = !flipX;
+    draw();
+  };
+
+  $('#cropCutout').onclick = () => {
+    tapSound();
+    if (!baseImg) return;
+    if (isCutout) {
+      workingImg = baseImg;
+      isCutout = false;
+      $('#cropCutout').textContent = '🪄 背景透過';
+      draw();
+      toast('元の画像に戻しました');
+      return;
+    }
+    const cutUrl = cutout(baseImg);
+    if (!cutUrl) {
+      toast('単色背景が見つからなかったため透過できませんでした');
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      workingImg = img;
+      isCutout = true;
+      $('#cropCutout').textContent = '↩️ 透過解除';
+      draw();
+      toast('背景を透過しました！');
+    };
+    img.src = cutUrl;
+  };
+
+  $('#cropReset').onclick = () => {
+    tapSound();
+    workingImg = baseImg;
+    isCutout = false;
+    $('#cropCutout').textContent = '🪄 背景透過';
+    resetParams();
+    resize();
+    draw();
+  };
+
+  document.querySelectorAll('#cropPresets button').forEach(btn => {
+    btn.onclick = () => {
+      tapSound();
+      applyPreset(btn.dataset.preset);
+    };
+  });
+
+  $('#cZoom').oninput = e => {
+    zoom = Number(e.target.value);
+    $('#cZoomNum').textContent = zoom.toFixed(1) + 'x';
+    draw();
+  };
+  $('#cBright').oninput = e => {
+    bright = Number(e.target.value);
+    $('#cBrightNum').textContent = bright + '%';
+    draw();
+  };
+  $('#cContrast').oninput = e => {
+    contrast = Number(e.target.value);
+    $('#cContrastNum').textContent = contrast + '%';
+    draw();
+  };
+  $('#cSat').oninput = e => {
+    sat = Number(e.target.value);
+    $('#cSatNum').textContent = sat + '%';
+    draw();
+  };
+
+  $('#cropCancel').onclick = () => {
+    tapSound();
+    close();
+  };
+
+  window.addEventListener('resize', () => {
+    if (!modal.hidden) { resize(); draw(); }
+  });
+
+  return { open, close, exportCroppedDataUrl, getAspectMode: () => aspectMode };
+})();
+
+/* =========================================================
+   カード作成スタジオ（エディター）
+   ========================================================= */
 let currentEditId = 'new';
 let photoDataUrl = null;
+let rawSourceImg = null;
+let currentPhotoFit = 'cover';
+let currentTextAlign = 'center';
+let listFilter = 'ALL';
+
+function setSegValue(containerId, val) {
+  document.querySelectorAll(`#${containerId} .seg-btn`).forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.val === val);
+  });
+}
+
+function updatePhotoUI() {
+  const has = !!photoDataUrl;
+  $('#mPhotoClear').hidden = !has;
+  $('#mCropOpen').hidden = !has && !rawSourceImg;
+  const mode = $('#mPhotoMode').value;
+  $('#mFitWrap').hidden = !has || mode === 'text';
+}
 
 function initMaker() {
   currentEditId = 'new';
   photoDataUrl = null;
+  rawSourceImg = null;
+  currentPhotoFit = 'cover';
+  currentTextAlign = 'center';
+
   $('#mTarget').value = 'new';
   $('#mText').value = '';
   $('#mRarity').value = 'SR';
   $('#mStyle').value = 'rainbow';
   $('#mPhotoMode').value = 'text';
+  $('#mFont').value = 'gothic';
+  $('#mTextColor').value = 'auto';
+  $('#mFontScale').value = '100';
+  $('#mFontScaleNum').textContent = '100%';
+  $('#mSubLabel').value = '';
+  $('#mFx').value = '';
   $('#mWeight').value = '5';
   $('#mPhoto').value = '';
-  $('#mPhotoClear').hidden = true;
   $('#mResetCard').hidden = true;
+
+  setSegValue('mPhotoFitSeg', 'cover');
+  setSegValue('mAlignSeg', 'center');
+  updatePhotoUI();
   renderMine();
   renderPreview();
 }
 
 function loadCardToMaker(c) {
   currentEditId = c.id;
-  $('#mTarget').value = c.id;
-  $('#mText').value = c.text;
-  $('#mRarity').value = c.rarity;
-  $('#mStyle').value = c.style;
-  $('#mWeight').value = c.weight;
-  
+  $('#mTarget').value = String(c.id);
+  $('#mText').value = c.text || '';
+  $('#mRarity').value = c.rarity || 'SR';
+  $('#mStyle').value = c.style || 'rainbow';
+  $('#mWeight').value = String(c.weight ?? 5);
+  $('#mFont').value = c.font || 'gothic';
+  $('#mTextColor').value = c.textColor || 'auto';
+  $('#mFontScale').value = String(c.fontScale || 100);
+  $('#mFontScaleNum').textContent = (c.fontScale || 100) + '%';
+  $('#mSubLabel').value = c.subLabel || '';
+  $('#mFx').value = c.fx || '';
+
+  currentPhotoFit = c.photoFit || 'cover';
+  currentTextAlign = c.textAlign || 'center';
+  setSegValue('mPhotoFitSeg', currentPhotoFit);
+  setSegValue('mAlignSeg', currentTextAlign);
+
   photoDataUrl = c.photo || null;
-  if(photoDataUrl) {
-    $('#mPhotoClear').hidden = false;
-    $('#mPhotoMode').value = c.photoMode || 'image';
+  rawSourceImg = null;
+  if (photoDataUrl) {
+    const img = new Image();
+    img.onload = () => { rawSourceImg = img; updatePhotoUI(); };
+    img.src = photoDataUrl;
+    $('#mPhotoMode').value = c.photoMode || (c.image ? 'image' : 'overlay');
   } else {
-    $('#mPhotoClear').hidden = true;
     $('#mPhotoMode').value = 'text';
   }
-  $('#mResetCard').hidden = c.isCustom;
+  $('#mResetCard').hidden = !!c.isCustom;
+  updatePhotoUI();
   renderPreview();
 }
 
 const formCard = () => {
   const isNew = currentEditId === 'new';
-  const no = isNew ? 24 + state.custom.length : allCards().find(c=>c.id===currentEditId)?.no;
-  return { 
+  const existing = isNew ? null : allCards({ includeDisabled: true }).find(c => c.id === currentEditId);
+  const no = isNew ? 24 + state.custom.length : existing?.no;
+  return {
     id: isNew ? 'preview' : currentEditId,
     no: no || '??',
-    isCustom: isNew || allCards().find(c=>c.id===currentEditId)?.isCustom,
-    text: $('#mText').value.trim() || 'ここに名言', 
-    rarity: $('#mRarity').value, 
-    style: $('#mStyle').value, 
+    isCustom: isNew || !!existing?.isCustom,
+    text: $('#mText').value.trim() || 'ここに名言',
+    rarity: $('#mRarity').value,
+    style: $('#mStyle').value,
     weight: Number($('#mWeight').value),
     photo: photoDataUrl,
-    photoMode: $('#mPhotoMode').value
+    photoMode: $('#mPhotoMode').value,
+    photoFit: currentPhotoFit,
+    font: $('#mFont').value,
+    textColor: $('#mTextColor').value,
+    textAlign: currentTextAlign,
+    fontScale: Number($('#mFontScale').value),
+    subLabel: $('#mSubLabel').value.trim(),
+    fx: $('#mFx').value
   };
 };
 
@@ -881,38 +1365,70 @@ function renderPreview(){
   const c = formCard();
   const box = $('#preview'); box.innerHTML = '';
   const card = makeCard(c); box.append(card); fit(card);
-  
+
   const cards = allCards();
   const baseTotal = cards.reduce((s,x)=> x.id === c.id ? s : s + x.weight, 0);
   const newTotal = baseTotal + c.weight;
-  
-  $('#mWeightNum').textContent = c.weight; 
-  $('#mPct').textContent = `（排出率 約${newTotal > 0 ? (c.weight/newTotal*100).toFixed(1) : 0}%）`;
+
+  $('#mWeightNum').textContent = c.weight;
+  $('#mPct').textContent = c.weight === 0 ? '（排出停止中）' : `（排出率 約${newTotal > 0 ? (c.weight/newTotal*100).toFixed(1) : 0}%）`;
 }
+
+// ライブプレビューの3Dチルト操作
+const previewWrap = $('#previewWrap');
+previewWrap.addEventListener('pointermove', e => {
+  const r = previewWrap.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  const rx = (0.5 - y) * 28, ry = (x - 0.5) * 28;
+  const pv = $('#preview');
+  pv.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+  const card = pv.firstElementChild;
+  if (card) {
+    card.style.setProperty('--mx', (x * 100) + '%');
+    card.style.setProperty('--my', (y * 100) + '%');
+  }
+});
+previewWrap.addEventListener('pointerleave', () => {
+  $('#preview').style.transform = 'none';
+});
 
 function renderMine(){
   const list=$('#mList'); list.innerHTML='';
-  const cards = allCards();
+  const cards = allCards({ includeDisabled: true });
   $('#mTarget').innerHTML = '<option value="new">✨ 新しいカードを作成</option>';
-  
+
   cards.forEach(c => {
-    const opt = el('option', '', `No.${pad(c.no||c.id)} ${c.isCustom?'[自作]':'[デフォルト]'} ${c.text.split('\n')[0].substring(0,10)}`);
+    const opt = el('option', '', `No.${pad(c.no||c.id)} ${c.isCustom?'[自作]':'[既存]'} ${c.text.split('\n')[0].substring(0,12)}`);
     opt.value = c.id;
     $('#mTarget').append(opt);
-    
+
+    const matchFilter =
+      listFilter === 'ALL' ? true :
+      listFilter === 'CUSTOM' ? !!c.isCustom :
+      c.rarity === listFilter;
+
+    if (!matchFilter) return;
+
     const row=el('div','mine');
-    row.append(el('span','',`No.${pad(c.no||c.id)} [${c.rarity}] ${c.text.replace(/\n/g,' ')} （確率: ${c.weight}）`));
-    
+    const status = c.weight === 0 ? '停止中' : `重み:${c.weight}`;
+    const photoTag = c.photo ? '📷' : '';
+    row.append(el('span','',`No.${pad(c.no||c.id)} [${c.rarity}] ${photoTag}${c.text.replace(/\n/g,' ')}（${status}）`));
+
     const btns = el('div', 'mine-btns');
     const editBtn = el('button','','編集');
-    editBtn.onclick = () => { tapSound(); loadCardToMaker(c); };
+    editBtn.onclick = () => {
+      tapSound();
+      loadCardToMaker(c);
+      $('#maker .scroll').scrollTo({ top: 0, behavior: 'smooth' });
+    };
     btns.append(editBtn);
-    
+
     if(c.isCustom){
       const delBtn = el('button','del','削除');
       delBtn.onclick=()=>ask('この自作カードを削除しますか？',()=>{
-        state.custom = state.custom.filter(x=>x.id!==c.id); 
-        delete state.owned[c.id]; 
+        state.custom = state.custom.filter(x=>x.id!==c.id);
+        delete state.owned[c.id];
         save(); refresh(); initMaker(); renderDex();
       });
       btns.append(delBtn);
@@ -920,22 +1436,62 @@ function renderMine(){
     row.append(btns);
     list.append(row);
   });
-  $('#mTarget').value = currentEditId;
+  $('#mTarget').value = String(currentEditId);
 }
 
 $('#mTarget').onchange = e => {
   tapSound();
   const id = e.target.value;
   if(id === 'new') { initMaker(); return; }
-  const c = allCards().find(x => String(x.id) === id);
+  const c = allCards({ includeDisabled: true }).find(x => String(x.id) === id);
   if(c) loadCardToMaker(c);
 };
 
-$('#mRarity').onchange = e => { 
-  $('#mStyle').value = {UR:'gold',SR:'rainbow',N:'silver','N.K':'dasa'}[e.target.value]; 
-  renderPreview(); 
+$('#mRarity').onchange = e => {
+  $('#mStyle').value = {UR:'gold',SR:'rainbow',N:'silver','N.K':'dasa'}[e.target.value];
+  renderPreview();
 };
-['mText','mStyle','mWeight','mPhotoMode'].forEach(id => $('#'+id).addEventListener('input', renderPreview));
+
+['mText','mStyle','mWeight','mFont','mTextColor','mSubLabel','mFx'].forEach(id => {
+  $('#'+id).addEventListener('input', renderPreview);
+});
+
+$('#mFontScale').oninput = e => {
+  $('#mFontScaleNum').textContent = e.target.value + '%';
+  renderPreview();
+};
+
+$('#mPhotoMode').onchange = () => {
+  updatePhotoUI();
+  renderPreview();
+};
+
+document.querySelectorAll('#mPhotoFitSeg .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    tapSound();
+    currentPhotoFit = btn.dataset.val;
+    setSegValue('mPhotoFitSeg', currentPhotoFit);
+    renderPreview();
+  };
+});
+
+document.querySelectorAll('#mAlignSeg .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    tapSound();
+    currentTextAlign = btn.dataset.val;
+    setSegValue('mAlignSeg', currentTextAlign);
+    renderPreview();
+  };
+});
+
+document.querySelectorAll('#mFilterTabs button').forEach(btn => {
+  btn.onclick = () => {
+    tapSound();
+    listFilter = btn.dataset.filter;
+    document.querySelectorAll('#mFilterTabs button').forEach(b => b.classList.toggle('active', b === btn));
+    renderMine();
+  };
+});
 
 $('#mPhoto').onchange = e => {
   const file = e.target.files[0];
@@ -944,66 +1500,111 @@ $('#mPhoto').onchange = e => {
   reader.onload = ev => {
     const img = new Image();
     img.onload = () => {
-      const cv = document.createElement('canvas');
-      const MAX = 600;
-      let w = img.width, h = img.height;
-      if(w > MAX || h > MAX) {
-        if(w > h) { h *= MAX / w; w = MAX; } else { w *= MAX / h; h = MAX; }
-      }
-      cv.width = w; cv.height = h;
-      cv.getContext('2d').drawImage(img, 0, 0, w, h);
-      photoDataUrl = cv.toDataURL('image/jpeg', 0.8);
-      
-      $('#mPhotoClear').hidden = false;
-      if($('#mPhotoMode').value === 'text') $('#mPhotoMode').value = 'image';
-      renderPreview();
+      rawSourceImg = img;
+      const defaultAsp = $('#mPhotoMode').value === 'poster' ? 'poster' : 'card';
+      Cropper.open(img, { defaultAspect: defaultAsp });
     };
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 };
 
+$('#mCropOpen').onclick = () => {
+  tapSound();
+  if (!rawSourceImg) return;
+  const defaultAsp = $('#mPhotoMode').value === 'poster' ? 'poster' : 'card';
+  Cropper.open(rawSourceImg, { defaultAspect: defaultAsp });
+};
+
+$('#cropApply').onclick = () => {
+  tapSound();
+  photoDataUrl = Cropper.exportCroppedDataUrl();
+  const asp = Cropper.getAspectMode();
+  if ($('#mPhotoMode').value === 'text') {
+    $('#mPhotoMode').value = asp === 'poster' ? 'poster' : 'overlay';
+  } else if (asp === 'poster' && $('#mPhotoMode').value !== 'poster') {
+    $('#mPhotoMode').value = 'poster';
+  }
+  Cropper.close();
+  updatePhotoUI();
+  renderPreview();
+  toast('画像をトリミングしました！');
+};
+
 $('#mPhotoClear').onclick = () => {
   tapSound();
   photoDataUrl = null;
+  rawSourceImg = null;
   $('#mPhoto').value = '';
-  $('#mPhotoClear').hidden = true;
   $('#mPhotoMode').value = 'text';
+  updatePhotoUI();
   renderPreview();
+};
+
+$('#mDuplicate').onclick = () => {
+  tapSound();
+  const copy = formCard();
+  currentEditId = 'new';
+  $('#mTarget').value = 'new';
+  $('#mResetCard').hidden = true;
+  if (!copy.subLabel) $('#mSubLabel').value = 'CUSTOM';
+  renderPreview();
+  toast('現在の設定をコピーしました。編集して保存できます');
+};
+
+$('#mTestAnim').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  Snd.init();
+  tapSound();
+  const c = formCard();
+  startCharge();
+  await playRevealSequence(c, { isNew: true, isTest: true });
+  busy = false;
 };
 
 $('#mSave').onclick = () => {
   tapSound();
   if(!$('#mText').value.trim() && !photoDataUrl) return toast('テキストか画像を入力してください');
   const c = formCard();
-  
+
   if (currentEditId === 'new') {
     c.id = state.nextId++;
     state.custom.push(c);
+    if (!save()) { state.custom.pop(); return; }
+    currentEditId = c.id;
     toast('ガチャに新しいカードを追加しました！');
   } else {
     const isCustom = state.custom.find(x => x.id === currentEditId);
     if (isCustom) {
       const idx = state.custom.findIndex(x => x.id === currentEditId);
+      const prev = state.custom[idx];
       state.custom[idx] = c;
+      if (!save()) { state.custom[idx] = prev; return; }
     } else {
+      const prev = state.overrides[currentEditId];
       state.overrides[currentEditId] = {
-        text: c.text, rarity: c.rarity, style: c.style, 
-        weight: c.weight, photo: c.photo, photoMode: c.photoMode
+        text: c.text, rarity: c.rarity, style: c.style,
+        weight: c.weight, photo: c.photo, photoMode: c.photoMode,
+        photoFit: c.photoFit, font: c.font, textColor: c.textColor,
+        textAlign: c.textAlign, fontScale: c.fontScale,
+        subLabel: c.subLabel, fx: c.fx
       };
+      if (!save()) { state.overrides[currentEditId] = prev; return; }
     }
     toast('カードの内容を更新しました！');
   }
-  save(); refresh(); renderMine(); renderPreview();
+  refresh(); renderMine(); renderPreview();
   if(c.weight > 0) Snd.reveal(c);
 };
 
 $('#mResetCard').onclick = () => {
   ask('このカードを初期状態に戻しますか？', () => {
     delete state.overrides[currentEditId];
-    save(); refresh(); 
+    save(); refresh();
     const def = gachaPool.find(x => x.id === currentEditId);
     if(def) loadCardToMaker(def);
+    renderMine();
     toast('初期状態にリセットしました');
   });
 };
@@ -1018,29 +1619,29 @@ $('#dexBtn').onclick=()=>{ tapSound(); $('#dex').hidden=false; renderDex(); };
 $('#makerBtn').onclick=()=>{ tapSound(); $('#dex').hidden=true; $('#maker').hidden=false; initMaker(); };
 $('#dexMaker').onclick=()=>{ tapSound(); $('#dex').hidden=true; $('#maker').hidden=false; initMaker(); };
 
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ 
-  tapSound(); 
-  $('#'+b.dataset.close).hidden=true; 
-  FX.clear(); bgmResume(); 
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
+  tapSound();
+  $('#'+b.dataset.close).hidden=true;
+  FX.clear(); bgmResume();
 });
 
-$('#bgmSel').onchange=e=>{ 
-  state.bgm=Number(e.target.value)||0; 
-  save(); 
-  Snd.init(); 
-  setBgm(state.bgm, true); 
-  tapSound(); 
+$('#bgmSel').onchange=e=>{
+  state.bgm=Number(e.target.value)||0;
+  save();
+  Snd.init();
+  setBgm(state.bgm, true);
+  tapSound();
 };
 
-$('#soundBtn').onclick=()=>{ 
-  state.muted=!state.muted; 
-  save(); 
-  syncMute(); 
-  if(!state.muted) tapSound(); 
+$('#soundBtn').onclick=()=>{
+  state.muted=!state.muted;
+  save();
+  syncMute();
+  if(!state.muted) tapSound();
 };
 
 $('#resetBtn').onclick=()=>ask('図鑑・累計回数・編集データ・自作カードをすべて消します。元に戻せません。',()=>{
-  state={count:0,owned:{},custom:[],muted:state.muted,nextId:24,bgm:state.bgm,overrides:{}}; 
+  state={count:0,owned:{},custom:[],muted:state.muted,nextId:24,bgm:state.bgm,overrides:{}};
   save(); refresh(); renderDex(); toast('リセットしました');
 });
 
@@ -1053,10 +1654,10 @@ function cutout(img){
   const g=cv.getContext('2d'); g.drawImage(img,0,0,w,h);
   const data=g.getImageData(0,0,w,h), d=data.data;
   const corners=[0,w-1,(h-1)*w,h*w-1].map(p=>p*4);
-  if(corners.some(i=>d[i+3]<250)) return null;                       
+  if(corners.some(i=>d[i+3]<250)) return null;
   const bg=[0,1,2].map(n=>corners.reduce((s,i)=>s+d[i+n],0)/4);
   const dist=i=>Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]));
-  if(corners.some(i=>dist(i)>24)) return null;                       
+  if(corners.some(i=>dist(i)>24)) return null;
   const seen=new Uint8Array(w*h), stack=[];
   const visit=p=>{ if(!seen[p] && dist(p*4)<=30){ seen[p]=1; stack.push(p); } };
   for(let x=0;x<w;x++){ visit(x); visit((h-1)*w+x); }
@@ -1066,10 +1667,10 @@ function cutout(img){
     const p=stack.pop(), x=p%w; d[p*4+3]=0; removed++;
     if(x>0) visit(p-1); if(x<w-1) visit(p+1); if(p>=w) visit(p-w); if(p<w*(h-1)) visit(p+w);
   }
-  if(removed>w*h*.85) return null;                                   
+  if(removed>w*h*.85) return null;
   for(let p=0;p<w*h;p++) if(!seen[p]){ const x=p%w, y=(p-x)/w; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
   g.putImageData(data,0,0);
-  const out=el('canvas'); out.width=x1-x0+1; out.height=y1-y0+1;      
+  const out=el('canvas'); out.width=x1-x0+1; out.height=y1-y0+1;
   out.getContext('2d').drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
   return out.toDataURL('image/png');
 }
@@ -1088,13 +1689,12 @@ function loadFirstAvailable(names, onSuccess, onFail) {
   tryNext();
 }
 
-// パック画像のロード（HEIF画像.jpeg を最優先）
 loadFirstAvailable(
   ['HEIF画像.jpeg', 'IMG_4887.jpeg', '被写体.png'],
   (packImg) => {
     let url = packImg.src;
     if(AUTO_CUTOUT){ try{ url=cutout(packImg)||url; }catch(e){} }
-    const i = new Image(); i.src = url; i.alt = 'パック'; 
+    const i = new Image(); i.src = url; i.alt = 'パック';
     $('#packArt').replaceChildren(i);
   },
   () => {
@@ -1102,7 +1702,6 @@ loadFirstAvailable(
   }
 );
 
-// 背景画像のロード
 loadFirstAvailable(
   ['D8A01BF8-3749-401D-B9E8-57EA44EDFF6A.png', 'IMG_4887.jpeg'],
   (bgImg) => {
