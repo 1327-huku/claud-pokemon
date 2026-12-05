@@ -1,37 +1,30 @@
-// stack.js (Ultimate Edition - Final)
+// stack.js (Ultimate Edition - Metal Sound)
 // 上方向（左上・上・右上）へ一直線に飛ばす軌道。
-// 音源: カードをめくる.mp3 (GitHubからのFetchではなく、再度確実なBase64埋め込みに戻します)
+// 音源: ロボットを殴る3.mp3 (Fetch方式)
 
 // ============================================================================
-// [1] AUDIO ASSET (Base64 Encoded MP3)
-// ============================================================================
-// 音声データの取得に失敗しました: <urlopen error [Errno -3] Temporary failure in name resolution>
-const FLIP_SOUND_B64 = '';
-
-// ============================================================================
-// [2] AUDIO ENGINE (Web Audio API)
+// [1] AUDIO ENGINE (Web Audio API - Fetch from GitHub)
 // ============================================================================
 class UltimateAudioEngine {
     constructor() {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.buffer = null;
         this.unlocked = false;
+        
+        // ★効果音を変更: ロボットを殴る3.mp3
+        this.audioUrl = "https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%83%AD%E3%83%9C%E3%83%83%E3%83%88%E3%82%92%E6%AE%B4%E3%82%8B3.mp3";
         this.loadAudio();
     }
 
     async loadAudio() {
-        if (!FLIP_SOUND_B64) return;
         try {
-            const binaryString = atob(FLIP_SOUND_B64);
-            const len = binaryString.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryString.charCodeAt(i);
-            }
-            this.buffer = await this.ctx.decodeAudioData(bytes.buffer);
-            console.log("[UltimateAudioEngine] Card flip sound loaded successfully from Base64.");
+            const response = await fetch(this.audioUrl);
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const arrayBuffer = await response.arrayBuffer();
+            this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
+            console.log("[UltimateAudioEngine] Card flip sound loaded successfully from GitHub.");
         } catch (e) {
-            console.error("[UltimateAudioEngine] Failed to decode base64 audio.", e);
+            console.error("[UltimateAudioEngine] Failed to load audio from GitHub.", e);
         }
     }
 
@@ -45,7 +38,7 @@ class UltimateAudioEngine {
     }
 
     play() {
-        // app.js側のSndもフォールバックとして呼ぶ
+        // 既存のフォールバック音源もあれば鳴らす
         if (window.Snd && typeof window.Snd.flip === 'function') {
             window.Snd.flip();
         }
@@ -54,11 +47,12 @@ class UltimateAudioEngine {
 
         const source = this.ctx.createBufferSource();
         source.buffer = this.buffer;
-        // カードをめくる音を自然にするためのピッチ調整
-        source.playbackRate.value = 0.95 + Math.random() * 0.1; 
+        
+        // 金属音の迫力を出すため、ピッチは少しランダムにしつつボリュームを強めに設定
+        source.playbackRate.value = 0.95 + Math.random() * 0.15; 
         
         const gainNode = this.ctx.createGain();
-        gainNode.gain.value = 1.0; 
+        gainNode.gain.value = 1.2; // 少し大きめに調整
         
         source.connect(gainNode);
         gainNode.connect(this.ctx.destination);
@@ -69,7 +63,7 @@ class UltimateAudioEngine {
 const audioEngine = new UltimateAudioEngine();
 
 // ============================================================================
-// [3] PHYSICS ENGINE (スワイプ時のスプリング処理)
+// [2] PHYSICS ENGINE (スワイプ時のスプリング処理)
 // ============================================================================
 class Spring {
     constructor(stiffness = 0.1, damping = 0.8) {
@@ -91,7 +85,7 @@ class Spring {
 }
 
 // ============================================================================
-// [4] PARTICLE SYSTEM (3D Depth)
+// [3] PARTICLE SYSTEM (3D Depth)
 // ============================================================================
 class ParticleSystem {
     constructor(container) {
@@ -185,7 +179,7 @@ class ParticleSystem {
 }
 
 // ============================================================================
-// [5] MAIN SYSTEM: CARD STACK
+// [4] MAIN SYSTEM: CARD STACK
 // ============================================================================
 window.CardStack = {
     async run(results) {
@@ -199,13 +193,7 @@ window.CardStack = {
             overlay.style.position = 'fixed';
             overlay.style.inset = '0';
             overlay.style.zIndex = '2147483647';
-            // 背景画像への変更を簡単にできるようコメントを残しています
             overlay.style.background = 'radial-gradient(circle at 50% 30%, #1e1e2d 0%, #030305 70%, #000000 100%)';
-            // 背景を画像にしたい場合は上をコメントアウトし、下の行のコメントを外して使ってください
-            // overlay.style.backgroundImage = 'url("画像名.jpg")';
-            // overlay.style.backgroundSize = 'cover';
-            // overlay.style.backgroundPosition = 'center';
-            
             overlay.style.opacity = '0';
             overlay.style.transition = 'opacity 0.5s ease-out';
             overlay.style.touchAction = 'none'; 
@@ -394,7 +382,7 @@ window.CardStack = {
             
             overlay.addEventListener('touchstart', handlePointerDown, {passive: false});
             window.addEventListener('touchmove', handlePointerMove, {passive: false});
-            window.addEventListener('touchmove', (e) => e.preventDefault(), {passive: false}); // 追加: iOSバウンシング防止
+            window.addEventListener('touchmove', (e) => e.preventDefault(), {passive: false});
             window.addEventListener('touchend', handlePointerUp);
 
             // --- ANIMATION LOOP ---
@@ -503,6 +491,7 @@ window.CardStack = {
                                 window.removeEventListener('mousemove', handlePointerMove);
                                 window.removeEventListener('mouseup', handlePointerUp);
                                 window.removeEventListener('touchmove', handlePointerMove);
+                                window.removeEventListener('touchmove', (e) => e.preventDefault(), {passive: false});
                                 window.removeEventListener('touchend', handlePointerUp);
                                 if (document.body.contains(overlay)) document.body.removeChild(overlay);
                                 resolve(); 
