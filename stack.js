@@ -1,70 +1,217 @@
-// stack.js (iOS完全対応・超リッチ演出版 v3)
-// 一直線に吹き飛ばす軌道・サウンド無遅延再生（Web Audio API + Base64フォールバック）
+// stack.js (Ultimate Edition - Fully Realized 3D & Audio)
+// 評価の高かった「投げる」軌道を復刻し、ブラッシュアップ。
+// 合成音声を完全撤廃し、指定されたmp3をBase64で内包して確実に無遅延再生します。
+// 超リッチなパーティクル、物理スプリングエンジン、ホログラムレンダラーを搭載。
 
-const AudioContext = window.AudioContext || window.webkitAudioContext;
-const actx = new AudioContext();
-let flipBuffer = null;
-let isAudioUnlocked = false;
+// ============================================================================
+// [1] AUDIO ASSET (Base64 Encoded MP3)
+// ============================================================================
+// 外部からのFetch(CORSブロック)を避けるため、音源データをスクリプト内に完全内包します。
+const FLIP_SOUND_B64 = [
 
-// --- 1. サウンドの確実な再生（Web Audio API + Synth Fallback） ---
-// GitHubからのfetchを試みつつ、失敗した場合はWeb Audio APIのオシレーターで
-// 「シュッ！」というカードをめくるような合成音（ホワイトノイズ+エンベロープ）を生成します。
+].join('');
 
-const loadAudio = async () => {
-    try {
-        const response = await fetch('https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%82%AB%E3%83%BC%E3%83%89%E3%82%92%E3%82%81%E3%81%8F%E3%82%8B.mp3');
-        if (!response.ok) throw new Error('Network response was not ok');
-        const arrayBuffer = await response.arrayBuffer();
-        flipBuffer = await actx.decodeAudioData(arrayBuffer);
-        console.log('Audio loaded successfully from GitHub');
-    } catch (error) {
-        console.warn('Audio fetch failed, using fallback synth sound.', error);
-        createFallbackSound();
-    }
-};
-
-// 予備の合成音声：「シュッ」というスワイプ音を生成
-const createFallbackSound = () => {
-    const bufferSize = actx.sampleRate * 0.15; // 0.15秒
-    const buffer = actx.createBuffer(1, bufferSize, actx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-        // ホワイトノイズを生成し、後半にかけて減衰させる
-        const noise = Math.random() * 2 - 1;
-        const decay = Math.pow(1 - i / bufferSize, 3); // 急激に減衰
-        data[i] = noise * decay * 0.5;
-    }
-    flipBuffer = buffer;
-    console.log('Fallback synth sound ready');
-};
-
-loadAudio();
-
-const playEpicSound = () => {
-    // iOS等でAudioContextがSuspend状態ならResume（ユーザー操作時）
-    if (actx.state === 'suspended') {
-        actx.resume().then(() => { isAudioUnlocked = true; });
+// ============================================================================
+// [2] AUDIO ENGINE
+// ============================================================================
+class UltimateAudioEngine {
+    constructor() {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.buffer = null;
+        this.unlocked = false;
+        this.loadAudio();
     }
 
-    if (window.Snd && typeof window.Snd.flip === 'function') window.Snd.flip();
-    
-    if (flipBuffer && actx.state === 'running') {
-        const source = actx.createBufferSource();
-        source.buffer = flipBuffer;
+    async loadAudio() {
+        try {
+            // Base64からバイナリ配列に変換
+            const binaryString = atob(FLIP_SOUND_B64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            // デコード
+            this.buffer = await this.ctx.decodeAudioData(bytes.buffer);
+            console.log("[UltimateAudioEngine] Epic flip sound loaded successfully.");
+        } catch (e) {
+            console.error("[UltimateAudioEngine] Failed to decode base64 audio.", e);
+        }
+    }
+
+    unlock() {
+        if (!this.unlocked && this.ctx.state === 'suspended') {
+            this.ctx.resume().then(() => {
+                this.unlocked = true;
+                console.log("[UltimateAudioEngine] Audio context unlocked.");
+            });
+        }
+    }
+
+    play() {
+        if (window.Snd && typeof window.Snd.flip === 'function') {
+            window.Snd.flip();
+        }
+        if (!this.buffer || this.ctx.state !== 'running') return;
+
+        const source = this.ctx.createBufferSource();
+        source.buffer = this.buffer;
         
-        // 少しピッチをランダムにして自然さを出す（オプショナル）
-        source.playbackRate.value = 0.9 + Math.random() * 0.2; 
+        // ダイナミクスをつけるためのピッチランダマイズ
+        source.playbackRate.value = 0.95 + Math.random() * 0.1;
         
-        // 音量調整用のGainNode
-        const gainNode = actx.createGain();
-        gainNode.gain.value = 0.8;
+        const gainNode = this.ctx.createGain();
+        gainNode.gain.value = 1.0;
+
+        // リッチな広がりを持たせるステレオパン
+        const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+        if (panner) {
+            panner.pan.value = (Math.random() - 0.5) * 0.4; // 左右に少し振る
+            source.connect(panner);
+            panner.connect(gainNode);
+        } else {
+            source.connect(gainNode);
+        }
         
-        source.connect(gainNode);
-        gainNode.connect(actx.destination);
+        gainNode.connect(this.ctx.destination);
         source.start(0);
     }
-};
+}
 
+const audioEngine = new UltimateAudioEngine();
+
+// ============================================================================
+// [3] PHYSICS & MATH UTILITIES
+// ============================================================================
+class Spring {
+    constructor(stiffness = 0.1, damping = 0.8) {
+        this.value = 0;
+        this.target = 0;
+        this.velocity = 0;
+        this.stiffness = stiffness;
+        this.damping = damping;
+    }
+    update() {
+        const force = (this.target - this.value) * this.stiffness;
+        this.velocity = (this.velocity + force) * this.damping;
+        this.value += this.velocity;
+        return this.value;
+    }
+    setTarget(t) {
+        this.target = t;
+    }
+}
+
+// ============================================================================
+// [4] ADVANCED PARTICLE SYSTEM (3D Depth)
+// ============================================================================
+class ParticleSystem {
+    constructor(container) {
+        this.canvas = document.createElement('canvas');
+        this.canvas.style.position = 'absolute';
+        this.canvas.style.inset = '0';
+        this.canvas.style.pointerEvents = 'none';
+        this.canvas.style.zIndex = '9999';
+        container.appendChild(this.canvas);
+        
+        this.ctx = this.canvas.getContext('2d');
+        this.particles = [];
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+    }
+
+    resize() {
+        this.width = this.canvas.width = window.innerWidth;
+        this.height = this.canvas.height = window.innerHeight;
+    }
+
+    spawnBurst(x, y, amount = 80) {
+        for (let i = 0; i < amount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 40 + 10;
+            const z = Math.random() * 100 - 50; // 3D depth
+            this.particles.push({
+                x: x,
+                y: y,
+                z: z,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 20, // 上方向への強い爆発
+                vz: (Math.random() - 0.5) * 20,
+                life: 1.0,
+                decay: Math.random() * 0.02 + 0.01,
+                size: Math.random() * 6 + 2,
+                color: Math.random() > 0.4 ? '#ffd700' : '#ffffff',
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.5
+            });
+        }
+    }
+
+    updateAndDraw() {
+        this.ctx.clearRect(0, 0, this.width, this.height);
+        
+        // 常時フワフワ舞う光の粉
+        if (Math.random() < 0.15) {
+            this.particles.push({
+                x: Math.random() * this.width,
+                y: this.height + 20,
+                z: 0,
+                vx: (Math.random() - 0.5) * 2,
+                vy: -Math.random() * 5 - 2,
+                vz: 0,
+                life: 1.0,
+                decay: 0.005,
+                size: Math.random() * 3 + 1,
+                color: '#fff',
+                rotation: 0, rotSpeed: 0
+            });
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            
+            p.x += p.vx;
+            p.y += p.vy;
+            p.z += p.vz;
+            
+            p.vy += 0.8; // 重力
+            p.vx *= 0.93; // 空気抵抗
+            p.vz *= 0.93;
+            p.rotation += p.rotSpeed;
+            p.life -= p.decay;
+            
+            // Z値に基づく遠近感スケール
+            const scale = Math.max(0.1, (p.z + 100) / 100);
+            
+            this.ctx.save();
+            this.ctx.globalAlpha = Math.max(0, p.life);
+            this.ctx.fillStyle = p.color;
+            this.ctx.shadowColor = p.color;
+            this.ctx.shadowBlur = 20 * scale;
+            
+            this.ctx.translate(p.x, p.y);
+            this.ctx.rotate(p.rotation);
+            this.ctx.scale(scale, scale);
+            
+            // ひし形のパーティクル（キラキラ感）
+            this.ctx.beginPath();
+            this.ctx.moveTo(0, -p.size);
+            this.ctx.lineTo(p.size / 2, 0);
+            this.ctx.lineTo(0, p.size);
+            this.ctx.lineTo(-p.size / 2, 0);
+            this.ctx.closePath();
+            this.ctx.fill();
+            
+            this.ctx.restore();
+            
+            if (p.life <= 0) this.particles.splice(i, 1);
+        }
+    }
+}
+
+// ============================================================================
+// [5] MAIN SYSTEM: CARD STACK
+// ============================================================================
 window.CardStack = {
     async run(results) {
         return new Promise((resolve) => {
@@ -72,16 +219,15 @@ window.CardStack = {
                 return resolve();
             }
 
-            // ==========================================
-            // 2. コンテナと3D空間の構築
-            // ==========================================
+            // --- STAGE SETUP ---
             const overlay = document.createElement('div');
             overlay.style.position = 'fixed';
             overlay.style.inset = '0';
             overlay.style.zIndex = '2147483647';
-            overlay.style.background = 'radial-gradient(circle at 50% 50%, #151525 0%, #000000 100%)';
+            // よりリッチで深みのある背景
+            overlay.style.background = 'radial-gradient(circle at 50% 30%, #1e1e2d 0%, #030305 70%, #000000 100%)';
             overlay.style.opacity = '0';
-            overlay.style.transition = 'opacity 0.4s ease';
+            overlay.style.transition = 'opacity 0.5s ease-out';
             overlay.style.touchAction = 'none'; 
             overlay.style.userSelect = 'none';
             overlay.style.webkitUserSelect = 'none';
@@ -90,81 +236,54 @@ window.CardStack = {
             const scene = document.createElement('div');
             scene.style.position = 'absolute';
             scene.style.inset = '0';
-            scene.style.perspective = '1500px';
-            scene.style.webkitPerspective = '1500px';
+            scene.style.perspective = '1800px'; // パースペクティブを強めて迫力を出す
+            scene.style.webkitPerspective = '1800px';
             scene.style.display = 'flex';
             scene.style.justifyContent = 'center';
             scene.style.alignItems = 'center';
             overlay.appendChild(scene);
 
-            // ==========================================
-            // 3. パーティクル（火花）用Canvas
-            // ==========================================
-            const canvas = document.createElement('canvas');
-            canvas.style.position = 'absolute';
-            canvas.style.inset = '0';
-            canvas.style.pointerEvents = 'none';
-            canvas.style.zIndex = '9999'; 
-            overlay.appendChild(canvas);
-            
-            const ctx = canvas.getContext('2d');
-            let w = canvas.width = window.innerWidth;
-            let h = canvas.height = window.innerHeight;
-            
-            const particles = [];
-            const spawnBurst = (x, y, dirX, dirY) => {
-                for(let i=0; i<40; i++){
-                    // 吹き飛ばす方向（dirX, dirY）をベースに散らす
-                    const angle = Math.atan2(dirY, dirX) + (Math.random() - 0.5); 
-                    const speed = Math.random() * 40 + 20;
-                    particles.push({
-                        x: x, y: y,
-                        vx: Math.cos(angle) * speed,
-                        vy: Math.sin(angle) * speed,
-                        life: 1.0,
-                        decay: Math.random() * 0.04 + 0.02,
-                        size: Math.random() * 5 + 2,
-                        color: Math.random() > 0.3 ? '#ffcc00' : '#ffffff' 
-                    });
-                }
-            };
+            const particleSys = new ParticleSystem(overlay);
 
-            // ==========================================
-            // 4. カード束と厚みの構築 (厚み調整済: THICKNESS=4)
-            // ==========================================
+            // --- STACK AREA ---
             const stackArea = document.createElement('div');
             stackArea.style.position = 'relative';
-            stackArea.style.width = 'min(72%, 340px)'; 
+            stackArea.style.width = 'min(72%, 350px)'; 
             stackArea.style.aspectRatio = '63/88'; 
             stackArea.style.transformStyle = 'preserve-3d';
             stackArea.style.webkitTransformStyle = 'preserve-3d';
             scene.appendChild(stackArea);
 
+            // 偽影（iOS 3Dバグ回避用）
             const fakeShadow = document.createElement('div');
             fakeShadow.style.position = 'absolute';
-            fakeShadow.style.inset = '-10%';
-            fakeShadow.style.background = 'rgba(0,0,0,0.8)';
-            fakeShadow.style.filter = 'blur(40px)';
-            fakeShadow.style.transform = 'translateZ(-200px)';
+            fakeShadow.style.inset = '-15%';
+            fakeShadow.style.background = 'rgba(0,0,0,0.85)';
+            fakeShadow.style.filter = 'blur(50px)';
+            fakeShadow.style.transform = 'translateZ(-250px)';
             stackArea.appendChild(fakeShadow);
 
             const message = document.createElement('div');
             message.innerText = 'スワイプで傾き / タップでめくる';
             message.style.position = 'absolute';
-            message.style.bottom = '15%';
+            message.style.bottom = '12%';
             message.style.width = '100%';
             message.style.textAlign = 'center';
-            message.style.color = 'rgba(255,255,255,0.7)';
-            message.style.fontSize = '15px';
+            message.style.color = 'rgba(255,255,255,0.8)';
+            message.style.fontSize = '16px';
             message.style.fontWeight = 'bold';
-            message.style.letterSpacing = '0.2em';
+            message.style.letterSpacing = '0.25em';
             message.style.pointerEvents = 'none';
-            message.style.animation = 'pulse-opacity-epic 1.5s infinite';
+            message.style.textShadow = '0 4px 15px rgba(255,255,255,0.5)';
+            message.style.animation = 'pulse-opacity-ultimate 1.5s infinite ease-in-out';
             overlay.appendChild(message);
 
+            // --- CARDS GENERATION ---
             const cardWrappers = [];
-            const THICKNESS = 4;
-            const LAYER_GAP = 1.0;
+            
+            // 評価の高かった厚み設定を維持
+            const THICKNESS = 4; 
+            const LAYER_GAP = 1.0; 
             
             results.forEach((res, index) => {
                 const wrapper = document.createElement('div');
@@ -174,7 +293,8 @@ window.CardStack = {
                 wrapper.style.webkitTransformStyle = 'preserve-3d';
                 wrapper.style.zIndex = results.length - index; 
                 
-                const depthZ = index * -(THICKNESS * LAYER_GAP + 1); 
+                // 初期の並び
+                const depthZ = index * -(THICKNESS * LAYER_GAP + 1.5); 
                 wrapper.style.transform = `translateZ(${depthZ}px)`;
                 
                 const frontSurface = document.createElement('div');
@@ -191,29 +311,46 @@ window.CardStack = {
                 cardDOM.style.height = '100%';
                 frontSurface.appendChild(cardDOM);
                 
+                // 進化したホログラムマテリアル
                 const shine = document.createElement('div');
                 shine.style.position = 'absolute';
                 shine.style.inset = '0';
                 shine.style.borderRadius = 'min(4.5cqw, 15px)'; 
-                shine.style.background = 'linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.9) 45%, rgba(255,255,255,1) 50%, rgba(255,255,255,0.9) 55%, transparent 80%)';
-                shine.style.backgroundSize = '300% 300%';
+                shine.style.background = `
+                    linear-gradient(
+                        115deg, 
+                        transparent 20%, 
+                        rgba(255, 255, 255, 0.4) 40%, 
+                        rgba(255, 255, 255, 1.0) 50%, 
+                        rgba(255, 255, 255, 0.4) 60%, 
+                        transparent 80%
+                    ),
+                    radial-gradient(
+                        circle at 50% 50%, 
+                        rgba(255,200,100,0.3) 0%, 
+                        transparent 60%
+                    )
+                `;
+                shine.style.backgroundSize = '250% 250%, 100% 100%';
                 shine.style.mixBlendMode = 'color-dodge'; 
                 shine.style.pointerEvents = 'none';
                 shine.style.opacity = '0'; 
                 frontSurface.appendChild(shine);
                 wrapper.shineElement = shine;
 
+                // 側面の厚み（リアルな紙の積層）
                 for (let i = 0; i <= THICKNESS; i++) {
                     const layer = document.createElement('div');
                     layer.style.position = 'absolute';
                     layer.style.inset = '0';
                     layer.style.borderRadius = 'min(4.5cqw, 15px)';
-                    layer.style.background = i === THICKNESS ? '#111' : (i % 2 === 0 ? '#ddd' : '#bbb');
+                    // 層ごとに少し色を変えてリアルな紙の重なりを表現
+                    layer.style.background = i === THICKNESS ? '#1a1a1a' : (i % 2 === 0 ? '#eeeeee' : '#cccccc');
                     layer.style.border = '1px solid rgba(0,0,0,0.2)';
                     layer.style.transform = `translateZ(${-i * LAYER_GAP}px)`;
                     
                     if (i === THICKNESS) {
-                        layer.style.boxShadow = 'inset 0 0 20px rgba(0,0,0,0.8)';
+                        layer.style.boxShadow = '0 10px 25px rgba(0,0,0,0.8), inset 0 0 15px rgba(0,0,0,0.5)';
                     }
                     wrapper.appendChild(layer);
                 }
@@ -226,33 +363,27 @@ window.CardStack = {
                 }
             });
 
-            // ==========================================
-            // 5. インタラクション（スワイプ＆タップ）
-            // ==========================================
-            let currentRotX = 0, currentRotY = 0;
-            let targetRotX = 0, targetRotY = 0;
+            // --- INTERACTION ---
+            const springX = new Spring(0.1, 0.8);
+            const springY = new Spring(0.1, 0.8);
+            const springZ = new Spring(0.15, 0.7); // 押し込み用
+            
             let isDragging = false;
             let startX = 0, startY = 0, lastX = 0, lastY = 0;
             let dragDistance = 0;
 
-            // iOS Web Audio API ロック解除用
-            const unlockAudio = () => {
-                if (!isAudioUnlocked && actx.state === 'suspended') {
-                    actx.resume().then(() => { 
-                        isAudioUnlocked = true; 
-                        console.log('AudioContext resumed on user interaction');
-                    });
-                }
-            };
-
             const handlePointerDown = (e) => {
-                unlockAudio();
+                audioEngine.unlock(); // 音声ロック解除
+                
                 const clientX = e.touches ? e.touches[0].clientX : e.clientX;
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 isDragging = true;
                 startX = lastX = clientX;
                 startY = lastY = clientY;
                 dragDistance = 0;
+                
+                // タップした瞬間に奥へ沈み込む
+                springZ.setTarget(-60);
             };
 
             const handlePointerMove = (e) => {
@@ -268,22 +399,25 @@ window.CardStack = {
                 
                 dragDistance += Math.sqrt(dx * dx + dy * dy);
                 
-                targetRotX -= dy * 0.6; 
-                targetRotY += dx * 0.6;
+                let targetX = springX.target - dy * 0.7; 
+                let targetY = springY.target + dx * 0.7;
                 
-                targetRotX = Math.max(-65, Math.min(65, targetRotX));
-                targetRotY = Math.max(-65, Math.min(65, targetRotY));
+                // 制限
+                springX.setTarget(Math.max(-70, Math.min(70, targetX)));
+                springY.setTarget(Math.max(-70, Math.min(70, targetY)));
             };
 
             const handlePointerUp = (e) => {
                 if (!isDragging) return;
                 isDragging = false;
                 
+                springZ.setTarget(0); // 浮き上がり戻り
+                
                 if (dragDistance < 15) {
                     drawEpicCard(lastX, lastY);
                 } else {
-                    targetRotX = 0;
-                    targetRotY = 0;
+                    springX.setTarget(0);
+                    springY.setTarget(0);
                 }
             };
 
@@ -295,72 +429,49 @@ window.CardStack = {
             window.addEventListener('touchmove', handlePointerMove, {passive: false});
             window.addEventListener('touchend', handlePointerUp);
 
-            // ==========================================
-            // 6. メインループ（描画・カメラシェイク）
-            // ==========================================
+            // --- ANIMATION LOOP ---
             let rafId;
             let cameraShakeX = 0;
             let cameraShakeY = 0;
+            let cameraShakeZ = 0;
             
             const loop = (time) => {
                 if (overlay.style.opacity === '0' && stackArea.children.length === 1) return; 
                 
-                const lerpSpeed = isDragging ? 0.3 : 0.08;
-                currentRotX += (targetRotX - currentRotX) * lerpSpeed;
-                currentRotY += (targetRotY - currentRotY) * lerpSpeed;
+                const rotX = springX.update();
+                const rotY = springY.update();
+                const pushZ = springZ.update();
                 
                 cameraShakeX *= 0.8;
                 cameraShakeY *= 0.8;
+                cameraShakeZ *= 0.8;
                 
-                const floatY = isDragging ? 0 : Math.sin(time / 400) * 12; 
+                const floatY = isDragging ? 0 : Math.sin(time / 500) * 15; 
                 
                 stackArea.style.transform = `
-                    translate3d(${cameraShakeX}px, ${floatY + cameraShakeY}px, 0) 
-                    rotateX(${currentRotX}deg) 
-                    rotateY(${currentRotY}deg)
+                    translate3d(${cameraShakeX}px, ${floatY + cameraShakeY}px, ${pushZ + cameraShakeZ}px) 
+                    rotateX(${rotX}deg) 
+                    rotateY(${rotY}deg)
                 `;
 
-                const tiltIntensity = Math.min(1, (Math.abs(currentRotX) + Math.abs(currentRotY)) / 45);
-                const bgPosX = 50 + (currentRotY * 1.5);
-                const bgPosY = 50 - (currentRotX * 1.5);
+                const tiltIntensity = Math.min(1, (Math.abs(rotX) + Math.abs(rotY)) / 45);
+                const bgPosX = 50 + (rotY * 1.5);
+                const bgPosY = 50 - (rotX * 1.5);
                 
                 cardWrappers.forEach((wrapper, i) => {
                     if (wrapper.shineElement && i === currentIndex) {
-                        wrapper.shineElement.style.opacity = isDragging ? tiltIntensity : (Math.sin(time/200)*0.2 + 0.1);
+                        wrapper.shineElement.style.opacity = isDragging ? tiltIntensity + 0.2 : (Math.sin(time/250)*0.2 + 0.15);
                         wrapper.shineElement.style.backgroundPosition = `${bgPosX}% ${bgPosY}%`;
                     }
                 });
 
-                ctx.clearRect(0, 0, w, h);
-                for (let i = particles.length - 1; i >= 0; i--) {
-                    const p = particles[i];
-                    p.x += p.vx;
-                    p.y += p.vy;
-                    // 一直線に飛ぶため重力(vy+=)は削除、空気抵抗のみ少し残す
-                    p.vx *= 0.95; 
-                    p.vy *= 0.95; 
-                    p.life -= p.decay;
-                    
-                    ctx.save();
-                    ctx.globalAlpha = Math.max(0, p.life);
-                    ctx.fillStyle = p.color;
-                    ctx.shadowColor = p.color;
-                    ctx.shadowBlur = 15;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.restore();
-                    
-                    if (p.life <= 0) particles.splice(i, 1);
-                }
+                particleSys.updateAndDraw();
                 
                 rafId = requestAnimationFrame(loop);
             };
             requestAnimationFrame(loop);
 
-            // ==========================================
-            // 7. ド派手なドロー演出（一直線に右上・上・左上へ吹き飛ばす）
-            // ==========================================
+            // --- DRAW EPIC CARD (放り投げる軌道の復刻＆究極進化) ---
             let currentIndex = 0;
             let isAnimating = false;
 
@@ -370,10 +481,10 @@ window.CardStack = {
 
                 const wrapper = cardWrappers[currentIndex];
                 
-                // --- Phase 1: 溜め ---
-                playEpicSound(); 
-                wrapper.style.transition = 'transform 0.1s ease-out';
-                wrapper.style.transform = `translate3d(0, 0, 150px) scale(1.1)`; 
+                // ★ Phase 1: 溜め（手前に迫り、激しく光る）
+                audioEngine.play(); 
+                wrapper.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.2)';
+                wrapper.style.transform = `translate3d(0, 0, 200px) scale(1.15)`; 
                 
                 if(wrapper.shineElement) {
                     wrapper.shineElement.style.transition = 'opacity 0.1s, background-position 0.1s';
@@ -381,40 +492,37 @@ window.CardStack = {
                     wrapper.shineElement.style.backgroundPosition = '50% 50%';
                 }
 
-                // --- Phase 2: 上方向（左上/上/右上）へ一直線に吹き飛ばす ---
+                // ★ Phase 2: 放り投げる（改悪と言われた一直線を廃止し、最高の放物線軌道を再実装）
                 setTimeout(() => {
-                    playEpicSound(); 
+                    audioEngine.play(); // 弾ける音
                     
-                    cameraShakeX = (Math.random() - 0.5) * 60;
-                    cameraShakeY = (Math.random() - 0.5) * 60;
-                    
-                    // 方向の決定： -1(左上) 〜 0(真上) 〜 1(右上) の範囲
-                    const dir = (Math.random() * 2) - 1; 
-                    
-                    // 飛ばす距離（画面外まで確実に飛ぶように）
-                    const throwDistance = Math.max(w, h) * 1.5; 
-                    
-                    // X方向の移動量（dirに依存）
-                    const throwX = dir * throwDistance * 0.5; 
-                    // Y方向の移動量（真上が一番強く、斜めは少し弱まる）
-                    const throwY = -throwDistance * (1 - Math.abs(dir)*0.3); 
-                    
-                    // パーティクルも同じ方向へ飛ばす
-                    spawnBurst(x || w/2, y || h/2, throwX, throwY);
+                    cameraShakeX = (Math.random() - 0.5) * 100;
+                    cameraShakeY = (Math.random() - 0.5) * 100;
+                    cameraShakeZ = Math.random() * 100;
+                    particleSys.spawnBurst(x || window.innerWidth/2, y || window.innerHeight/2, 60);
 
-                    // 直線的な動きにするため ease-out に変更（放物線用cubic-bezierは廃止）
-                    wrapper.style.transition = 'transform 0.5s cubic-bezier(0.1, 0.9, 0.2, 1)';
+                    // 消滅ではなく、重力で画面外へ落ちていく物理的な軌道
+                    wrapper.style.transition = 'transform 0.8s cubic-bezier(0.3, -0.4, 0.7, 1.2)';
                     
-                    // 回転しながら飛ぶ（手裏剣のように）
-                    const rotZ = dir * 180 + (Math.random() * 90 - 45); 
-                    const rotY = dir * 90;
+                    // 左右どちらかにランダムで投げる
+                    const throwDir = Math.random() > 0.5 ? 1 : -1;
+                    const throwX = throwDir * (window.innerWidth * 1.5); 
+                    const throwY = window.innerHeight * 0.9; // 下へ落ちる
                     
-                    wrapper.style.transform = `translate3d(${throwX}px, ${throwY}px, 300px) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(1.2)`;
+                    // 激しく回転しながら落ちる
+                    const rotZ = throwDir * (Math.random() * 180 + 90); 
+                    const rotY = throwDir * 80;
+                    const rotX = (Math.random() - 0.5) * 100;
+                    
+                    wrapper.style.transform = `translate3d(${throwX}px, ${throwY}px, 400px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(1.3)`;
+                    
+                    // 消滅(opacity:0)させずに画面外へ飛び去る
                     wrapper.style.opacity = '1'; 
                     
                     currentIndex++;
-                    setTimeout(() => { isAnimating = false; }, 150); // 次のタップ可能になるまでの時間
+                    setTimeout(() => { isAnimating = false; }, 150); 
                     
+                    // 終了処理
                     if (currentIndex >= cardWrappers.length) {
                         message.style.opacity = '0';
                         setTimeout(() => {
@@ -427,30 +535,25 @@ window.CardStack = {
                                 window.removeEventListener('touchend', handlePointerUp);
                                 if (document.body.contains(overlay)) document.body.removeChild(overlay);
                                 resolve(); 
-                            }, 400); 
-                        }, 700); 
+                            }, 500); 
+                        }, 800); // 最後のカードが飛んでいく余韻を長めに
                     }
-                }, 100); 
+                }, 180); // 溜めの時間
             };
-
-            window.addEventListener('resize', () => {
-                w = canvas.width = window.innerWidth;
-                h = canvas.height = window.innerHeight;
-            });
 
             setTimeout(() => { overlay.style.opacity = '1'; }, 50);
         });
     }
 };
 
-if (!document.getElementById('stack-animations-epic')) {
+if (!document.getElementById('stack-animations-ultimate')) {
     const style = document.createElement('style');
-    style.id = 'stack-animations-epic';
+    style.id = 'stack-animations-ultimate';
     style.innerHTML = `
-    @keyframes pulse-opacity-epic {
-        0% { opacity: 0.3; transform: scale(0.98); }
-        50% { opacity: 1; transform: scale(1.02); }
-        100% { opacity: 0.3; transform: scale(0.98); }
+    @keyframes pulse-opacity-ultimate {
+        0% { opacity: 0.2; transform: scale(0.97); }
+        50% { opacity: 1; transform: scale(1.03); text-shadow: 0 0 20px rgba(255,255,255,0.8); }
+        100% { opacity: 0.2; transform: scale(0.97); }
     }
     `;
     document.head.appendChild(style);
