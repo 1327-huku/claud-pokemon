@@ -2,148 +2,126 @@
 // 10連ガチャなどの複数枚ドロー時のスタック（重ね）演出を提供するモジュール
 
 window.CardStack = {
-    async run(cards) {
+    async run(results) {
         return new Promise((resolve) => {
-            if (!cards || !Array.isArray(cards) || cards.length === 0) {
+            if (!results || !Array.isArray(results) || results.length === 0) {
                 resolve();
                 return;
             }
 
-            // 演出用のフルスクリーンコンテナを作成
+            // 演出用フルスクリーンコンテナ
             const container = document.createElement('div');
             container.style.position = 'fixed';
-            container.style.top = '0';
-            container.style.left = '0';
-            container.style.width = '100vw';
-            container.style.height = '100vh';
-            container.style.backgroundColor = 'rgba(0, 0, 0, 0.85)';
-            container.style.zIndex = '2147483647'; // 確実に最前面にする
+            container.style.inset = '0';
+            container.style.backgroundColor = 'rgba(0, 0, 0, 0.88)';
+            container.style.zIndex = '2147483647';
             container.style.display = 'flex';
             container.style.justifyContent = 'center';
             container.style.alignItems = 'center';
             container.style.flexDirection = 'column';
             container.style.opacity = '0';
-            container.style.transition = 'opacity 0.3s ease-in-out';
-            
-            // ★重要：iOS Safariでdivへのclickを発火させるための指定
-            container.style.cursor = 'pointer'; 
-            // ユーザーの誤った選択操作やズームを防ぐ
-            container.style.userSelect = 'none';
-            container.style.webkitUserSelect = 'none';
-            container.style.touchAction = 'manipulation';
+            container.style.transition = 'opacity 0.25s';
+            container.style.touchAction = 'none'; // タップ時のズーム等を防止
+            container.style.cursor = 'pointer';
             
             document.body.appendChild(container);
 
-            // スタック表示用のエリア
+            // カード配置エリア
             const stackArea = document.createElement('div');
             stackArea.style.position = 'relative';
-            stackArea.style.display = 'flex';
-            stackArea.style.justifyContent = 'center';
-            stackArea.style.alignItems = 'center';
-            stackArea.style.width = '100%'; 
-            stackArea.style.height = '60vh'; // カードが収まる十分な高さを確保
+            stackArea.style.width = 'min(66%, 280px)'; // スマホ画面にフィットする幅
+            stackArea.style.aspectRatio = '63/88'; // カードの縦横比
+            stackArea.style.pointerEvents = 'none'; // タップ判定は全て背景のcontainerで拾う
             container.appendChild(stackArea);
 
-            // 操作ナビゲーションテキスト
+            // メッセージ
             const message = document.createElement('div');
-            message.innerText = '画面をタップしてカードをめくる';
+            message.innerText = 'タップしてカードをめくる';
             message.style.color = '#fff';
-            message.style.marginTop = '20px';
-            message.style.fontSize = '18px';
+            message.style.marginTop = '40px';
+            message.style.fontSize = '15px';
             message.style.fontWeight = 'bold';
-            message.style.animation = 'pulse-opacity 1.5s infinite';
+            message.style.letterSpacing = '0.1em';
+            message.style.animation = 'pulse-opacity 1.2s infinite';
+            message.style.pointerEvents = 'none';
             container.appendChild(message);
 
-            // フェードイン表示
-            setTimeout(() => {
-                container.style.opacity = '1';
-            }, 50);
-
-            // カードをスタック状に配置
-            cards.forEach((card, index) => {
-                if (!card || !card.style) return; // 不正な要素はスキップ
+            // 【重要修正】 app.jsから渡されるのはデータ(results)なので、DOM(HTML)を生成する
+            const cardElements = [];
+            results.forEach((res, index) => {
+                // app.jsに定義されている makeCard 関数を使って実際のカード要素を作る
+                const cardDOM = typeof window.makeCard === 'function' ? window.makeCard(res.c) : document.createElement('div');
                 
-                card.style.position = 'absolute';
-                // 親の中央に配置するためtop, leftの固定指定を外す
-                card.style.top = 'auto';
-                card.style.left = 'auto';
+                cardDOM.style.position = 'absolute';
+                cardDOM.style.inset = '0';
+                cardDOM.style.width = '100%';
+                cardDOM.style.height = '100%';
                 
-                // 厚みを持たせるために少しずつずらす
-                card.style.transform = `translate(${index * 2}px, ${index * -2}px) rotate(${Math.random() * 6 - 3}deg)`;
-                card.style.transition = 'all 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
-                card.style.boxShadow = '-2px 4px 10px rgba(0,0,0,0.5)';
-                card.style.zIndex = cards.length - index;
+                // カードを少しずつずらして重ねる
+                const angle = (Math.random() - 0.5) * 12; // -6〜+6度
+                const offsetX = (Math.random() - 0.5) * 16;
+                const offsetY = (Math.random() - 0.5) * 16;
                 
-                // 元のサイズを維持しつつ最大幅を画面に収める
-                card.style.maxWidth = '80vw';
-                card.style.maxHeight = '50vh';
-                card.style.objectFit = 'contain';
+                cardDOM.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${angle}deg)`;
+                cardDOM.style.transition = 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.15)';
+                cardDOM.style.boxShadow = '0 8px 24px rgba(0,0,0,0.6)';
                 
-                stackArea.appendChild(card);
+                // 後ろに引いたカードほど下（奥）になるように配置
+                cardDOM.style.zIndex = results.length - index; 
+                
+                stackArea.appendChild(cardDOM);
+                cardElements.push(cardDOM);
+                
+                // app.jsの文字サイズ最適化関数を呼び出す
+                if (typeof window.fit === 'function') {
+                    requestAnimationFrame(() => window.fit(cardDOM));
+                }
             });
 
+            // フェードイン
+            setTimeout(() => { container.style.opacity = '1'; }, 50);
+
             let currentIndex = 0;
-            let isAnimating = false; // 連打によるバグ防止
+            let isAnimating = false;
 
-            // タップで1枚ずつカードをフリップして画面外へ退場させる処理
             const nextCard = (e) => {
-                if (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-                
+                if (e) e.preventDefault();
                 if (isAnimating) return;
-                isAnimating = true;
                 
-                // すぐに次のタップを受け付けるためのタイマー
-                setTimeout(() => { isAnimating = false; }, 150);
+                // 枠をタップした時の音（Sndが定義されていれば鳴らす）
+                if (window.Snd && typeof window.Snd.tap === 'function') {
+                    window.Snd.tap();
+                }
 
-                if (currentIndex < cards.length) {
-                    const currentCard = cards[currentIndex];
-                    if (currentCard && currentCard.style) {
-                        const direction = Math.random() > 0.5 ? 1 : -1;
-                        // 画面外へ大きく飛ばす
-                        currentCard.style.transform = `translate(${direction * 150}vw, -50vh) rotate(${direction * 45}deg) scale(1.2)`;
-                        currentCard.style.opacity = '0';
-                        currentCard.style.pointerEvents = 'none'; // タップ妨害を防ぐ
-                    }
+                isAnimating = true;
+                setTimeout(() => { isAnimating = false; }, 120); // 連続タップ制御
+
+                if (currentIndex < cardElements.length) {
+                    const cardDOM = cardElements[currentIndex];
+                    const dirX = Math.random() > 0.5 ? 1 : -1;
+                    const dirY = (Math.random() - 0.2) * 0.5;
+                    
+                    // 画面外に大きくフリップして飛ばす
+                    cardDOM.style.transform = `translate(${dirX * 120}vw, ${dirY * 100}vh) rotate(${dirX * 45}deg) scale(1.1)`;
+                    cardDOM.style.opacity = '0';
+                    
                     currentIndex++;
                 } 
                 
-                if (currentIndex >= cards.length) {
-                    // 全てめくり終わったら演出を終了してPromiseを解決
+                if (currentIndex >= cardElements.length) {
+                    // 全てめくり終わったらフェードアウトして終了
                     container.style.opacity = '0';
                     setTimeout(() => {
                         if (document.body.contains(container)) {
                             document.body.removeChild(container);
                         }
-                        
-                        // アニメーション用に付与したインラインスタイルをリセット
-                        cards.forEach(card => {
-                            if (!card || !card.style) return;
-                            card.style.position = '';
-                            card.style.top = '';
-                            card.style.left = '';
-                            card.style.transform = '';
-                            card.style.transition = '';
-                            card.style.boxShadow = '';
-                            card.style.zIndex = '';
-                            card.style.opacity = '';
-                            card.style.maxWidth = '';
-                            card.style.maxHeight = '';
-                            card.style.objectFit = '';
-                            card.style.pointerEvents = '';
-                        });
-                        
                         resolve(); 
-                    }, 300); // フェードアウトを待つ
+                    }, 300);
                 }
             };
 
-            // クリックとタッチの両方に対応（iOS対応）
-            container.addEventListener('click', nextCard);
-            // passive: false にして preventDefault を効かせる
-            container.addEventListener('touchstart', nextCard, { passive: false });
+            // iOS Safariで最も確実な pointerdown を使用
+            container.addEventListener('pointerdown', nextCard);
         });
     }
 };
@@ -154,9 +132,9 @@ if (!document.getElementById('stack-animations')) {
     style.id = 'stack-animations';
     style.innerHTML = `
     @keyframes pulse-opacity {
-        0% { opacity: 0.5; }
+        0% { opacity: 0.4; }
         50% { opacity: 1; }
-        100% { opacity: 0.5; }
+        100% { opacity: 0.4; }
     }
     `;
     document.head.appendChild(style);
