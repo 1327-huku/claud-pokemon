@@ -1,31 +1,14 @@
-// stack.js (Ultimate Edition - Metal Sound)
+// stack.js (Ultimate Edition - Synthesized Metal Sound)
 // 上方向（左上・上・右上）へ一直線に飛ばす軌道。
-// 音源: ロボットを殴る3.mp3 (Fetch方式)
+// 音源: プログラム合成による確実な金属音（読み込み不要・エラーゼロ）
 
 // ============================================================================
-// [1] AUDIO ENGINE (Web Audio API - Fetch from GitHub)
+// [1] AUDIO ENGINE (Web Audio API - Synthesizer)
 // ============================================================================
 class UltimateAudioEngine {
     constructor() {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        this.buffer = null;
         this.unlocked = false;
-        
-        // ★効果音を変更: ロボットを殴る3.mp3
-        this.audioUrl = "https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%83%AD%E3%83%9C%E3%83%83%E3%83%88%E3%82%92%E6%AE%B4%E3%82%8B3.mp3";
-        this.loadAudio();
-    }
-
-    async loadAudio() {
-        try {
-            const response = await fetch(this.audioUrl);
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-            const arrayBuffer = await response.arrayBuffer();
-            this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
-            console.log("[UltimateAudioEngine] Card flip sound loaded successfully from GitHub.");
-        } catch (e) {
-            console.error("[UltimateAudioEngine] Failed to load audio from GitHub.", e);
-        }
     }
 
     unlock() {
@@ -37,26 +20,54 @@ class UltimateAudioEngine {
         }
     }
 
+    // ★ 読み込み不要で確実に鳴る合成音（キーン！という打撃音）
     play() {
-        // 既存のフォールバック音源もあれば鳴らす
+        // app.js側のSndもフォールバックとして呼ぶ
         if (window.Snd && typeof window.Snd.flip === 'function') {
             window.Snd.flip();
         }
         
-        if (!this.buffer || this.ctx.state !== 'running') return;
+        if (this.ctx.state !== 'running') return;
 
-        const source = this.ctx.createBufferSource();
-        source.buffer = this.buffer;
+        const time = this.ctx.currentTime;
         
-        // 金属音の迫力を出すため、ピッチは少しランダムにしつつボリュームを強めに設定
-        source.playbackRate.value = 0.95 + Math.random() * 0.15; 
+        // --- 1. アタック音（打撃のゴンッという芯の音） ---
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'square';
         
-        const gainNode = this.ctx.createGain();
-        gainNode.gain.value = 1.2; // 少し大きめに調整
+        // ピッチを急激に下げる（打撃感）
+        osc1.frequency.setValueAtTime(800, time);
+        osc1.frequency.exponentialRampToValueAtTime(100, time + 0.05);
         
-        source.connect(gainNode);
-        gainNode.connect(this.ctx.destination);
-        source.start(0);
+        gain1.gain.setValueAtTime(0, time);
+        gain1.gain.linearRampToValueAtTime(1.0, time + 0.01);
+        gain1.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+        
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(time);
+        osc1.stop(time + 0.1);
+
+        // --- 2. 金属の余韻（キーンという高い響き） ---
+        // わずかにランダム性を入れて毎回少し違う音に
+        const freq2 = 2500 + Math.random() * 500; 
+        
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'sine';
+        
+        osc2.frequency.setValueAtTime(freq2, time);
+        osc2.frequency.exponentialRampToValueAtTime(freq2 * 0.8, time + 0.3);
+        
+        gain2.gain.setValueAtTime(0, time);
+        gain2.gain.linearRampToValueAtTime(0.4, time + 0.02);
+        gain2.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+        
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(time);
+        osc2.stop(time + 0.3);
     }
 }
 
