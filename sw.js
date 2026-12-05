@@ -4,6 +4,7 @@ const APP_ASSETS = [
   './index.html',
   './app.js',
   './tear.js',
+  './stack.js',
   './manifest.json'
 ];
 
