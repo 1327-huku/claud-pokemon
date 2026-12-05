@@ -1,38 +1,30 @@
-// stack.js (Ultimate Edition - Top Throwing & Audio Fixed)
-// 上方向（左上・上・右上）へ一直線に飛ばす軌道に変更。
-// Base64エンコードによる完全な無遅延・確実なサウンド再生。
+// stack.js (External Audio Edition - Top Throwing)
+// 上方向（左上・上・右上）へ一直線に飛ばす軌道。
+// 音源は指定されたGitHubのURLから直接取得して再生します。
 
 // ============================================================================
-// [1] AUDIO ASSET (Base64 Encoded MP3)
-// ============================================================================
-const FLIP_SOUND_B64 = [
-
-].join('');
-
-// ============================================================================
-// [2] AUDIO ENGINE (Web Audio API)
+// [1] AUDIO ENGINE (Web Audio API - Fetch from GitHub)
 // ============================================================================
 class UltimateAudioEngine {
     constructor() {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.buffer = null;
         this.unlocked = false;
+        
+        // 提示された画像に基づく音声ファイルのURL
+        this.audioUrl = "https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%82%AB%E3%83%BC%E3%82%BD%E3%83%AB%E7%A7%BB%E5%8B%958.mp3";
         this.loadAudio();
     }
 
     async loadAudio() {
-        if (!FLIP_SOUND_B64) return;
         try {
-            const binaryString = atob(FLIP_SOUND_B64);
-            const len = binaryString.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryString.charCodeAt(i);
-            }
-            this.buffer = await this.ctx.decodeAudioData(bytes.buffer);
-            console.log("[UltimateAudioEngine] Epic flip sound loaded successfully.");
+            const response = await fetch(this.audioUrl);
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const arrayBuffer = await response.arrayBuffer();
+            this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
+            console.log("[UltimateAudioEngine] Card flip sound loaded successfully from GitHub.");
         } catch (e) {
-            console.error("[UltimateAudioEngine] Failed to decode base64 audio.", e);
+            console.error("[UltimateAudioEngine] Failed to load audio from GitHub.", e);
         }
     }
 
@@ -46,7 +38,7 @@ class UltimateAudioEngine {
     }
 
     play() {
-        // app.js側のSndもフォールバックとして呼ぶ
+        // 既存のフォールバック音源もあれば鳴らす
         if (window.Snd && typeof window.Snd.flip === 'function') {
             window.Snd.flip();
         }
@@ -55,7 +47,7 @@ class UltimateAudioEngine {
 
         const source = this.ctx.createBufferSource();
         source.buffer = this.buffer;
-        source.playbackRate.value = 0.95 + Math.random() * 0.1; // ピッチを少しランダムに
+        source.playbackRate.value = 0.95 + Math.random() * 0.1; // ピッチを少しランダムにして自然さを出す
         
         const gainNode = this.ctx.createGain();
         gainNode.gain.value = 1.0;
@@ -69,7 +61,7 @@ class UltimateAudioEngine {
 const audioEngine = new UltimateAudioEngine();
 
 // ============================================================================
-// [3] PHYSICS ENGINE (スワイプ時のスプリング処理)
+// [2] PHYSICS ENGINE (スワイプ時のスプリング処理)
 // ============================================================================
 class Spring {
     constructor(stiffness = 0.1, damping = 0.8) {
@@ -91,7 +83,7 @@ class Spring {
 }
 
 // ============================================================================
-// [4] PARTICLE SYSTEM (3D Depth)
+// [3] PARTICLE SYSTEM (3D Depth)
 // ============================================================================
 class ParticleSystem {
     constructor(container) {
@@ -185,7 +177,7 @@ class ParticleSystem {
 }
 
 // ============================================================================
-// [5] MAIN SYSTEM: CARD STACK
+// [4] MAIN SYSTEM: CARD STACK
 // ============================================================================
 window.CardStack = {
     async run(results) {
@@ -455,7 +447,7 @@ window.CardStack = {
 
                 // ★ Phase 2: 上方向へ一直線に吹き飛ばす
                 setTimeout(() => {
-                    audioEngine.play(); // シュッ！という音
+                    audioEngine.play(); 
                     
                     cameraShakeX = (Math.random() - 0.5) * 80;
                     cameraShakeY = (Math.random() - 0.5) * 80;
