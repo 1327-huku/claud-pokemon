@@ -51,6 +51,7 @@ const TAP_SOUNDS = [
 ];
 
 const ALL_SE_FILES = [
+  'カードをめくる.mp3',
   'レアアイテムゲット.mp3',
   '不気味な出現③.mp3',
   'Horror_Accent14-1.mp3',
@@ -825,13 +826,13 @@ async function pullTen(){
   state.count+=10; save();
 
   startCharge();
-  if(results.some(r=>r.c.fx==='fake')){ await wait(400); showBands(); await wait(1250); } else await wait(1130);
-
-  const hasGod=results.some(r=>r.c.style==='emperor' || r.c.fx==='god');
-  if(results.some(r=>r.c.fx==='horror')){ await horrorSequence(); if(!hasGod) bgmResume(); }
-  if(hasGod) await godSequence(); else flash();
-
+  await wait(800); // 演出前の溜め
   endCharge();
+
+  // ★ 新設のスタック演出呼び出し ★
+  if(window.CardStack) {
+    await window.CardStack.run(results);
+  }
 
   const grid=$('#tenGrid'); grid.innerHTML='';
   results.forEach(({c,isNew},i)=>{
@@ -844,7 +845,8 @@ async function pullTen(){
   $('#ten').hidden=false; $('#ten .scroll').scrollTop=0; fitAll(grid);
   Snd.burst();
 
-  const best=results.map(r=>r.c).sort((a,b)=>RANK[b.rarity]-RANK[a.rarity])[0];
+  const hasGod = results.some(r=>r.c.style==='emperor' || r.c.fx==='god');
+  const best = results.map(r=>r.c).sort((a,b)=>RANK[b.rarity]-RANK[a.rarity])[0];
   if(!hasGod) setTimeout(()=>Snd.reveal(best),150);
 
   FX.explode(['#ffd34d','#5ee8ff','#ff6bd0','#fff'],110);
