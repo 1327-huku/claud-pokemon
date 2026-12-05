@@ -1,6 +1,6 @@
-// stack.js (External Audio Edition - Top Throwing)
+// stack.js (Ultimate Edition - Final)
 // 上方向（左上・上・右上）へ一直線に飛ばす軌道。
-// 音源は指定されたGitHubのURLから直接取得して再生します。
+// 音源は指定されたGitHubのURLから直接取得して再生します。（ロボットを殴る3.mp3に変更）
 
 // ============================================================================
 // [1] AUDIO ENGINE (Web Audio API - Fetch from GitHub)
@@ -11,8 +11,8 @@ class UltimateAudioEngine {
         this.buffer = null;
         this.unlocked = false;
         
-        // 提示された画像に基づく音声ファイルのURL
-        this.audioUrl = "https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%82%AB%E3%83%BC%E3%82%BD%E3%83%AB%E7%A7%BB%E5%8B%958.mp3";
+        // ★効果音を変更: ロボットを殴る3.mp3
+        this.audioUrl = "https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%83%AD%E3%83%9C%E3%83%83%E3%83%88%E3%82%92%E6%AE%B4%E3%82%8B3.mp3";
         this.loadAudio();
     }
 
@@ -47,10 +47,12 @@ class UltimateAudioEngine {
 
         const source = this.ctx.createBufferSource();
         source.buffer = this.buffer;
-        source.playbackRate.value = 0.95 + Math.random() * 0.1; // ピッチを少しランダムにして自然さを出す
+        
+        // 金属音の迫力を出すため、ピッチは少しランダムにしつつボリュームを強めに設定
+        source.playbackRate.value = 0.95 + Math.random() * 0.1; 
         
         const gainNode = this.ctx.createGain();
-        gainNode.gain.value = 1.0;
+        gainNode.gain.value = 1.2; // 少し大きめに調整
         
         source.connect(gainNode);
         gainNode.connect(this.ctx.destination);
@@ -191,7 +193,13 @@ window.CardStack = {
             overlay.style.position = 'fixed';
             overlay.style.inset = '0';
             overlay.style.zIndex = '2147483647';
+            // 背景画像への変更を簡単にできるようコメントを残しています
             overlay.style.background = 'radial-gradient(circle at 50% 30%, #1e1e2d 0%, #030305 70%, #000000 100%)';
+            // 背景を画像にしたい場合は上をコメントアウトし、下の行のコメントを外して使ってください
+            // overlay.style.backgroundImage = 'url("画像名.jpg")';
+            // overlay.style.backgroundSize = 'cover';
+            // overlay.style.backgroundPosition = 'center';
+            
             overlay.style.opacity = '0';
             overlay.style.transition = 'opacity 0.5s ease-out';
             overlay.style.touchAction = 'none'; 
