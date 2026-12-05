@@ -1,34 +1,66 @@
-// stack.js (iOS完全対応・超リッチ演出版 v2)
-// 厚み調整・サウンド無遅延再生（Web Audio API + Base64）・ド派手なドロー演出
+// stack.js (iOS完全対応・超リッチ演出版 v3)
+// 一直線に吹き飛ばす軌道・サウンド無遅延再生（Web Audio API + Base64フォールバック）
 
-// --- 1. iOS対応：サウンドの確実な再生（Web Audio API） ---
-// GitHubの生のmp3がCORSやiOSのロード制限で弾かれている可能性が高いです。
-// 最も確実なWeb Audio APIを使い、フェッチしてバッファに溜める方式に変更します。
 const AudioContext = window.AudioContext || window.webkitAudioContext;
 const actx = new AudioContext();
 let flipBuffer = null;
-
-// GitHubのraw URLから取得（CORSエラー回避のため、必要ならプロキシを挟むかBase64化を推奨しますが、まずは直接フェッチを試みます）
-fetch('https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%82%AB%E3%83%BC%E3%83%89%E3%82%92%E3%82%81%E3%81%8F%E3%82%8B.mp3')
-    .then(response => response.arrayBuffer())
-    .then(arrayBuffer => actx.decodeAudioData(arrayBuffer))
-    .then(audioBuffer => {
-        flipBuffer = audioBuffer;
-        console.log('Audio loaded successfully');
-    })
-    .catch(error => console.error('Audio load error:', error));
-
 let isAudioUnlocked = false;
 
+// --- 1. サウンドの確実な再生（Web Audio API + Synth Fallback） ---
+// GitHubからのfetchを試みつつ、失敗した場合はWeb Audio APIのオシレーターで
+// 「シュッ！」というカードをめくるような合成音（ホワイトノイズ+エンベロープ）を生成します。
+
+const loadAudio = async () => {
+    try {
+        const response = await fetch('https://raw.githubusercontent.com/1327-huku/claud-pokemon/main/%E3%82%AB%E3%83%BC%E3%83%89%E3%82%92%E3%82%81%E3%81%8F%E3%82%8B.mp3');
+        if (!response.ok) throw new Error('Network response was not ok');
+        const arrayBuffer = await response.arrayBuffer();
+        flipBuffer = await actx.decodeAudioData(arrayBuffer);
+        console.log('Audio loaded successfully from GitHub');
+    } catch (error) {
+        console.warn('Audio fetch failed, using fallback synth sound.', error);
+        createFallbackSound();
+    }
+};
+
+// 予備の合成音声：「シュッ」というスワイプ音を生成
+const createFallbackSound = () => {
+    const bufferSize = actx.sampleRate * 0.15; // 0.15秒
+    const buffer = actx.createBuffer(1, bufferSize, actx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        // ホワイトノイズを生成し、後半にかけて減衰させる
+        const noise = Math.random() * 2 - 1;
+        const decay = Math.pow(1 - i / bufferSize, 3); // 急激に減衰
+        data[i] = noise * decay * 0.5;
+    }
+    flipBuffer = buffer;
+    console.log('Fallback synth sound ready');
+};
+
+loadAudio();
+
 const playEpicSound = () => {
-    // 既存のシステム音があれば鳴らす
+    // iOS等でAudioContextがSuspend状態ならResume（ユーザー操作時）
+    if (actx.state === 'suspended') {
+        actx.resume().then(() => { isAudioUnlocked = true; });
+    }
+
     if (window.Snd && typeof window.Snd.flip === 'function') window.Snd.flip();
     
-    // Web Audio APIで鳴らす（遅延ゼロ、同時再生可能）
     if (flipBuffer && actx.state === 'running') {
         const source = actx.createBufferSource();
         source.buffer = flipBuffer;
-        source.connect(actx.destination);
+        
+        // 少しピッチをランダムにして自然さを出す（オプショナル）
+        source.playbackRate.value = 0.9 + Math.random() * 0.2; 
+        
+        // 音量調整用のGainNode
+        const gainNode = actx.createGain();
+        gainNode.gain.value = 0.8;
+        
+        source.connect(gainNode);
+        gainNode.connect(actx.destination);
         source.start(0);
     }
 };
@@ -80,24 +112,25 @@ window.CardStack = {
             let h = canvas.height = window.innerHeight;
             
             const particles = [];
-            const spawnBurst = (x, y) => {
-                for(let i=0; i<60; i++){
-                    const angle = Math.random() * Math.PI * 2;
-                    const speed = Math.random() * 30 + 10;
+            const spawnBurst = (x, y, dirX, dirY) => {
+                for(let i=0; i<40; i++){
+                    // 吹き飛ばす方向（dirX, dirY）をベースに散らす
+                    const angle = Math.atan2(dirY, dirX) + (Math.random() - 0.5); 
+                    const speed = Math.random() * 40 + 20;
                     particles.push({
                         x: x, y: y,
                         vx: Math.cos(angle) * speed,
-                        vy: Math.sin(angle) * speed - 15,
+                        vy: Math.sin(angle) * speed,
                         life: 1.0,
-                        decay: Math.random() * 0.03 + 0.015,
-                        size: Math.random() * 6 + 2,
+                        decay: Math.random() * 0.04 + 0.02,
+                        size: Math.random() * 5 + 2,
                         color: Math.random() > 0.3 ? '#ffcc00' : '#ffffff' 
                     });
                 }
             };
 
             // ==========================================
-            // 4. カード束と厚みの構築
+            // 4. カード束と厚みの構築 (厚み調整済: THICKNESS=4)
             // ==========================================
             const stackArea = document.createElement('div');
             stackArea.style.position = 'relative';
@@ -130,9 +163,8 @@ window.CardStack = {
             overlay.appendChild(message);
 
             const cardWrappers = [];
-            // ★ 厚み調整：レイヤー数を減らし、隙間を詰めて「少し薄く」しました
-            const THICKNESS = 4; // 8 -> 4 に変更
-            const LAYER_GAP = 1.0; // 1.2 -> 1.0 に変更
+            const THICKNESS = 4;
+            const LAYER_GAP = 1.0;
             
             results.forEach((res, index) => {
                 const wrapper = document.createElement('div');
@@ -142,11 +174,9 @@ window.CardStack = {
                 wrapper.style.webkitTransformStyle = 'preserve-3d';
                 wrapper.style.zIndex = results.length - index; 
                 
-                // カードの初期配置
                 const depthZ = index * -(THICKNESS * LAYER_GAP + 1); 
                 wrapper.style.transform = `translateZ(${depthZ}px)`;
                 
-                // 表面コンテナ
                 const frontSurface = document.createElement('div');
                 frontSurface.style.position = 'absolute';
                 frontSurface.style.inset = '0';
@@ -154,7 +184,6 @@ window.CardStack = {
                 frontSurface.style.containerType = 'inline-size'; 
                 wrapper.appendChild(frontSurface);
 
-                // カードデザイン実体
                 const cardDOM = typeof window.makeCard === 'function' ? window.makeCard(res.c) : document.createElement('div');
                 cardDOM.style.position = 'absolute';
                 cardDOM.style.inset = '0';
@@ -162,7 +191,6 @@ window.CardStack = {
                 cardDOM.style.height = '100%';
                 frontSurface.appendChild(cardDOM);
                 
-                // ホログラム反射層
                 const shine = document.createElement('div');
                 shine.style.position = 'absolute';
                 shine.style.inset = '0';
@@ -175,7 +203,6 @@ window.CardStack = {
                 frontSurface.appendChild(shine);
                 wrapper.shineElement = shine;
 
-                // 側面の厚み
                 for (let i = 0; i <= THICKNESS; i++) {
                     const layer = document.createElement('div');
                     layer.style.position = 'absolute';
@@ -208,12 +235,18 @@ window.CardStack = {
             let startX = 0, startY = 0, lastX = 0, lastY = 0;
             let dragDistance = 0;
 
-            const handlePointerDown = (e) => {
-                // iOS Web Audio API ロック解除
+            // iOS Web Audio API ロック解除用
+            const unlockAudio = () => {
                 if (!isAudioUnlocked && actx.state === 'suspended') {
-                    actx.resume().then(() => { isAudioUnlocked = true; });
+                    actx.resume().then(() => { 
+                        isAudioUnlocked = true; 
+                        console.log('AudioContext resumed on user interaction');
+                    });
                 }
+            };
 
+            const handlePointerDown = (e) => {
+                unlockAudio();
                 const clientX = e.touches ? e.touches[0].clientX : e.clientX;
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 isDragging = true;
@@ -224,7 +257,7 @@ window.CardStack = {
 
             const handlePointerMove = (e) => {
                 if (!isDragging) return;
-                e.preventDefault(); // iOSスクロール防止
+                e.preventDefault(); 
                 const clientX = e.touches ? e.touches[0].clientX : e.clientX;
                 const clientY = e.touches ? e.touches[0].clientY : e.clientY;
                 
@@ -303,8 +336,9 @@ window.CardStack = {
                     const p = particles[i];
                     p.x += p.vx;
                     p.y += p.vy;
-                    p.vy += 0.8; 
-                    p.vx *= 0.92; 
+                    // 一直線に飛ぶため重力(vy+=)は削除、空気抵抗のみ少し残す
+                    p.vx *= 0.95; 
+                    p.vy *= 0.95; 
                     p.life -= p.decay;
                     
                     ctx.save();
@@ -325,7 +359,7 @@ window.CardStack = {
             requestAnimationFrame(loop);
 
             // ==========================================
-            // 7. ド派手なドロー演出（消滅ではなく、放り投げる軌道）
+            // 7. ド派手なドロー演出（一直線に右上・上・左上へ吹き飛ばす）
             // ==========================================
             let currentIndex = 0;
             let isAnimating = false;
@@ -338,7 +372,7 @@ window.CardStack = {
                 
                 // --- Phase 1: 溜め ---
                 playEpicSound(); 
-                wrapper.style.transition = 'transform 0.15s ease-out';
+                wrapper.style.transition = 'transform 0.1s ease-out';
                 wrapper.style.transform = `translate3d(0, 0, 150px) scale(1.1)`; 
                 
                 if(wrapper.shineElement) {
@@ -347,32 +381,39 @@ window.CardStack = {
                     wrapper.shineElement.style.backgroundPosition = '50% 50%';
                 }
 
-                // --- Phase 2: 放り投げる（物理ベースの放物線） ---
+                // --- Phase 2: 上方向（左上/上/右上）へ一直線に吹き飛ばす ---
                 setTimeout(() => {
                     playEpicSound(); 
                     
-                    cameraShakeX = (Math.random() - 0.5) * 80;
-                    cameraShakeY = (Math.random() - 0.5) * 80;
-                    spawnBurst(x || w/2, y || h/2);
+                    cameraShakeX = (Math.random() - 0.5) * 60;
+                    cameraShakeY = (Math.random() - 0.5) * 60;
+                    
+                    // 方向の決定： -1(左上) 〜 0(真上) 〜 1(右上) の範囲
+                    const dir = (Math.random() * 2) - 1; 
+                    
+                    // 飛ばす距離（画面外まで確実に飛ぶように）
+                    const throwDistance = Math.max(w, h) * 1.5; 
+                    
+                    // X方向の移動量（dirに依存）
+                    const throwX = dir * throwDistance * 0.5; 
+                    // Y方向の移動量（真上が一番強く、斜めは少し弱まる）
+                    const throwY = -throwDistance * (1 - Math.abs(dir)*0.3); 
+                    
+                    // パーティクルも同じ方向へ飛ばす
+                    spawnBurst(x || w/2, y || h/2, throwX, throwY);
 
-                    // ★変更点：opacity=0で消すのではなく、重力に引かれて右下（または左下）へ飛んでいくように変更
-                    // キュービックベジェを使って「上に跳ねてから落ちる」放物線の動きを作る
-                    wrapper.style.transition = 'transform 0.7s cubic-bezier(0.2, -0.5, 0.8, 1.2)';
+                    // 直線的な動きにするため ease-out に変更（放物線用cubic-bezierは廃止）
+                    wrapper.style.transition = 'transform 0.5s cubic-bezier(0.1, 0.9, 0.2, 1)';
                     
-                    // ランダムに左右どちらかに投げ捨てる
-                    const throwDir = Math.random() > 0.5 ? 1 : -1;
-                    const throwX = throwDir * (w * 1.2); // 画面外まで
-                    const throwY = h * 0.8; // 下方向
-                    const rotZ = throwDir * (Math.random() * 90 + 45); // 回転しながら落ちる
+                    // 回転しながら飛ぶ（手裏剣のように）
+                    const rotZ = dir * 180 + (Math.random() * 90 - 45); 
+                    const rotY = dir * 90;
                     
-                    // 手前に浮き上がってから、横に放り投げられる
-                    wrapper.style.transform = `translate3d(${throwX}px, ${throwY}px, 300px) rotateY(${throwDir * 60}deg) rotateZ(${rotZ}deg) scale(1.2)`;
-                    
-                    // opacity は 1 のままなので、カードは消えずに画面外に飛んでいく
+                    wrapper.style.transform = `translate3d(${throwX}px, ${throwY}px, 300px) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(1.2)`;
                     wrapper.style.opacity = '1'; 
                     
                     currentIndex++;
-                    setTimeout(() => { isAnimating = false; }, 180); 
+                    setTimeout(() => { isAnimating = false; }, 150); // 次のタップ可能になるまでの時間
                     
                     if (currentIndex >= cardWrappers.length) {
                         message.style.opacity = '0';
@@ -389,7 +430,7 @@ window.CardStack = {
                             }, 400); 
                         }, 700); 
                     }
-                }, 150); 
+                }, 100); 
             };
 
             window.addEventListener('resize', () => {
